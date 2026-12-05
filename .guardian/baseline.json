@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-05T21:40:00.357Z",
+  "entries": [
+    {
+      "identity": "140cb8c9aba1403cf546ee2431dbd920b7a85255ce9b581050fae7e86bda90d9",
+      "match_id": "7d9d7070ae411ad27f39ac9d4419c274727e0ee9eb85bff48a763f6d984184bd",
+      "fingerprint": "ea2e9d006a3a4ab56a7974c8623a94c7fc56215010937d30deca99ada02a4a49",
+      "severity": "medium",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "lib/toast.js",
+      "added": "2026-12-05T21:40:00.357Z"
+    },
+    {
+      "identity": "56635b15029a822674f4bfac2e7679a93376a5ec6c76b23816f9a9ccfb63c75e",
+      "match_id": "49dd36c0b1c944d4faf31cab264fdf2805a069a5222083673e10b5ca21813b7e",
+      "fingerprint": "4df18f0e0a4b9f1765f36ac2856dcef1e2e58295c3232b71233d03b2fd88f04a",
+      "severity": "medium",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "hooks/notify-hook.js",
+      "added": "2026-12-05T21:40:00.357Z"
+    },
+    {
+      "identity": "c1decbd7b153814a1cb6763bc060c683ba43f27f9fec3eb3e2f8cbdb1bb67a07",
+      "match_id": "a943fe1cdff6f02fafdf1238be1ea0624b34f26bac387cd2d7fa3b061bd7fc5b",
+      "fingerprint": "a0aad08c55ed1f063c458e0d0cf3a94064f5ec64ac042bbbeeaa9f132014573e",
+      "severity": "medium",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/test-runner.js",
+      "added": "2026-12-05T21:40:00.357Z"
+    }
+  ]
+}
