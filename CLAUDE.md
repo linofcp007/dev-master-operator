@@ -68,8 +68,7 @@ tests/                          01-hook · 02-names · 03-toast · 04-text · 05
   dev-spec's own 10 s Stop hook; `tests/06-package.js` holds that relation). Claude Code does not enforce an async hook's
   `timeout` (hooks.json's 30 is inert): this cap, the notifier's 8 s and the 2 s safety net are the hook's only bounds. Each look:
   the notice (→ claim, toast, done); the grant (gone — or no longer a regular file of this account's — → one last look for the
-  notice, then done; another ino / mtimeMs / size →
-  done, silent). At the cap: silent — never the "waiting" toast from a Stop. The sleep is `Atomics.wait` (no CPU, no timer); the
+  notice, then done; another ino / mtimeMs / size → done, silent). At the cap: silent — never the "waiting" toast from a Stop. The sleep is `Atomics.wait` (no CPU, no timer); the
   tests inject `io.sleep`, which counts the looks and lets dev-spec act at the k-th.
 - **The notice:** lstat (a regular file of this account's, ≤ 1 KB) → rename to a claim name of this process's own → open
   `O_RDONLY | O_NONBLOCK | O_NOFOLLOW` (where defined) → judged by the fd's own fstat → read ≤ 1 KB → close → unlink. The rename
