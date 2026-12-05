@@ -62,8 +62,9 @@ tests/                          01-hook · 02-names · 03-toast · 04-text · 05
   hook with a recorder preload: fs calls under its temp folder, modules loaded) hold the count — a count, never a time.
 - **The start: the grant's lstat, then the notice's** (either event). dev-spec writes the notice, then removes the grant: an end
   landing between the two looks is seen at the second (the poll's last look keeps the same order). Still two lstats.
-- **The Notification matcher** is Claude Code's own list of the types where it waits for the user (its hooks documentation): a
-  type it adds there is added here, an exact list (letters, `_` and `|`; `tests/06-package.js`).
+- **The Notification matcher** is a choice: Claude Code's waits for the user, minus `quota_auto_resume_stale` (cut: the run has
+  ended by then — dev-spec's end notice and the Stop bell carry that end). An exact list (letters, `_` and `|`;
+  `tests/06-package.js`).
 - **The Stop's wait** (the grant on, no notice at the start): a look every `POLL_MS` (250), at most `POLL_MAX` (48 — 12 s, past
   dev-spec's own 10 s Stop hook; `tests/06-package.js` holds that relation). Claude Code does not enforce an async hook's
   `timeout` (hooks.json's 30 is inert): this cap, the notifier's 8 s and the 2 s safety net are the hook's only bounds. Each look:
