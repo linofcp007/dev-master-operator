@@ -44,7 +44,7 @@ plugin: its end notice is a file any notifier may read.
 .claude-plugin/plugin.json      name, version, commands, network.hosts [] — NO hooks key, no mcpServers
 .claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
 commands/operate.md             /operate — user-only prose: dev-spec run report, then run plan, shown as printed
-hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input (10 s)
+hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale (10 s)
 hooks/notify-hook.js            decide(raw, io) — the grant looked at, then the notice: the notice, else the grant (Stop: wait for dev-spec's outcome; Notification: "waiting"), else nothing
 lib/toast.js                    the OS notifier: PowerShell WinRT toast / osascript / notify-send — absolute path, no shell
 lib/text.js                     the one sentence of its own ("waiting") in EN / PT / PT-BR / ES, by the machine's locale
@@ -62,9 +62,9 @@ tests/                          01-hook · 02-names · 03-toast · 04-text · 05
   hook with a recorder preload: fs calls under its temp folder, modules loaded) hold the count — a count, never a time.
 - **The start: the grant's lstat, then the notice's** (either event). dev-spec writes the notice, then removes the grant: an end
   landing between the two looks is seen at the second (the poll's last look keeps the same order). Still two lstats.
-- **The Notification matcher** is a choice: Claude Code's waits for the user, minus `quota_auto_resume_stale` (cut: the run has
-  ended by then — dev-spec's end notice and the Stop bell carry that end). An exact list (letters, `_` and `|`;
-  `tests/06-package.js`).
+- **The Notification matcher** is every documented wait: the types Claude Code's hooks documentation names for its waits for the
+  user, `quota_auto_resume_stale` included — with the grant still on, it rings "waiting": the run stopped at a usage limit and
+  waits. An exact list (letters, `_` and `|`; `tests/06-package.js`).
 - **The Stop's wait** (the grant on, no notice at the start): a look every `POLL_MS` (250), at most `POLL_MAX` (48 — 12 s, past
   dev-spec's own 10 s Stop hook; `tests/06-package.js` holds that relation). Claude Code does not enforce an async hook's
   `timeout` (hooks.json's 30 is inert): this cap, the notifier's 8 s and the 2 s safety net are the hook's only bounds. Each look:

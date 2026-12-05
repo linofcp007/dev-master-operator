@@ -3,13 +3,14 @@
 
 /**
  * dev-master-operator — the bell (zero-dependency: Node core only). Wired from hooks/hooks.json twice: as Claude Code's Notification
- * hook on idle_prompt | permission_prompt | elicitation_dialog | elicitation_url_dialog | agent_needs_input (a choice: Claude Code's
- * waits for the user, minus `quota_auto_resume_stale` (cut: the run has ended by then — dev-spec's end notice and the Stop bell carry
- * that end)), and as an ASYNC Stop hook (a turn ended — the hook runs in the background, never delays the
- * turn). Any other event: silent. It reads two files dev-spec-driven keeps for the payload's session in the OS temp folder — their
- * NAMES only are shared (dev-spec-driven's hooks/hook-utils.js sessionFlagFile: dev-spec-<kind>-<sha1(session id), 16 hex>.flag;
- * tests/02-names.js pins both with a fixed session id, as dev-spec-driven's own tests do). The grant's look comes first, then the
- * notice's (an end between the two is seen); the notice wins:
+ * hook on idle_prompt | permission_prompt | elicitation_dialog | elicitation_url_dialog | agent_needs_input | quota_auto_resume_stale
+ * (every documented wait: the types Claude Code's hooks documentation names for its waits for the user, `quota_auto_resume_stale`
+ * included — with the grant still on, it rings "waiting": the run stopped at a usage limit and waits), and as an ASYNC Stop hook
+ * (a turn ended — the hook runs in the background, never delays the turn). Any other event: silent. It reads two files
+ * dev-spec-driven keeps for the payload's session in the OS temp folder — their NAMES only are shared (dev-spec-driven's
+ * hooks/hook-utils.js sessionFlagFile: dev-spec-<kind>-<sha1(session id), 16 hex>.flag; tests/02-names.js pins both with a fixed
+ * session id, as dev-spec-driven's own tests do). The grant's look comes first, then the notice's (an end between the two is seen);
+ * the notice wins:
  *   1. `autopilot-end` — dev-spec's end notice: written when an autopilot (a section, `all`, a `run`) ends in that session; its whole
  *      content is the text to show (≤ 1 KB). A regular file of this account's, no larger than NOTICE_MAX → CLAIMED by a rename to a
  *      name of this process's own (two notifications racing: one rename wins, the other finds no file — one toast), read through the

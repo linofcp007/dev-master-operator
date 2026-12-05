@@ -41,8 +41,8 @@ H.main(() => {
   eq(Object.keys(hooks.hooks), ["Notification", "Stop"], "hooks.json wires exactly two events: Notification and Stop");
   const n = hooks.hooks.Notification;
   ok(n.length === 1 && n[0].hooks.length === 1, "Notification: one entry, one hook");
-  eq(n[0].matcher.split("|").sort(), ["agent_needs_input", "elicitation_dialog", "elicitation_url_dialog", "idle_prompt", "permission_prompt"],
-    "…on five types, a choice: Claude Code's waits for the user — a permission prompt, idle, an MCP form, an MCP URL to open, a background session's input — minus quota_auto_resume_stale (cut: the run has ended by then; dev-spec's end notice and the Stop bell carry that end); an exact list: letters, _ and | only");
+  eq(n[0].matcher.split("|").sort(), ["agent_needs_input", "elicitation_dialog", "elicitation_url_dialog", "idle_prompt", "permission_prompt", "quota_auto_resume_stale"],
+    "…on six types, every documented wait — a permission prompt, idle, an MCP form, an MCP URL to open, a background session's input, a usage limit that reset while the computer slept (Claude Code waits for Enter; with the grant still on it rings \"waiting\": the run stopped at a usage limit and waits); an exact list: letters, _ and | only");
   ok(/^[A-Za-z0-9_|]+$/.test(n[0].matcher), "…the matcher stays on Claude Code's exact-match path (no regex characters)");
   const EXEC = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/hooks/notify-hook.js"] };
   eq(n[0].hooks[0], { ...EXEC, timeout: 10 }, "…exec form (command node, the file in args — no shell), a 10 s timeout, not async — nothing else");

@@ -124,13 +124,20 @@ H.main(() => {
   ok(flat(en).includes("- **A one-shot `claude -p`** kills any background hook still running at its teardown (Claude Code's documentation): a `-p` session that exits when the run ends may never ring. **A background session** (`claude --bg`):") &&
     flat(pt).includes("e uma sessão em segundo plano (`claude --bg`). Um `claude -p` mata os hooks em segundo plano que ainda correm quando termina (documentação do Claude Code): um `-p` que sai no fim da execução pode nunca tocar. Um terminal fechado termina a execução."),
     "README (EN + PT): a one-shot `claude -p` kills any background hook still running at its teardown (documented) — a -p session that exits when the run ends may never ring");
-  // the Notification matcher stated as a choice (never as Claude Code's own complete list) — the maintainer notes, the CHANGELOG and
-  // the hook's header, the clause whole
-  const CHOICE = "a choice: Claude Code's waits for the user, minus `quota_auto_resume_stale` (cut: the run has ended by then — dev-spec's end notice and the Stop bell carry that end)";
+  // the Notification matcher is every documented wait, quota_auto_resume_stale included — the maintainer notes, the CHANGELOG and the
+  // hook's header say so, the clause whole, and each names hooks.json's matcher as it is (its types, in its order, no other)
+  const WAITS = "every documented wait: the types Claude Code's hooks documentation names for its waits for the user, `quota_auto_resume_stale` included — with the grant still on, it rings \"waiting\": the run stopped at a usage limit and waits";
   const header = (/\/\*\*([\s\S]*?)\*\//.exec(read("hooks", "notify-hook.js")) || [])[1] || "";
-  eq([["CLAUDE.md", read("CLAUDE.md")], ["CHANGELOG.md", read("CHANGELOG.md")], ["hooks/notify-hook.js (header)", header.replace(/\n\s*\*\s?/g, " ")]]
-    .filter(([, t]) => !flat(t).includes(CHOICE)).map(([f]) => f), [],
-    "the Notification matcher is stated as a choice — Claude Code's waits for the user minus quota_auto_resume_stale, with the cut's reason (CLAUDE.md, CHANGELOG, the hook's header)");
+  const matcher = JSON.parse(read("hooks", "hooks.json")).hooks.Notification[0].matcher;
+  const spaced = matcher.split("|").join(" | ");
+  // each list read between its delimiters (" (10 s)", the backticks, " ("): a type added or left out fails
+  eq([["CLAUDE.md", read("CLAUDE.md"), "Notification " + matcher + " (10 s)"], ["CHANGELOG.md", read("CHANGELOG.md"), "`" + spaced + "`"],
+    ["hooks/notify-hook.js (header)", header.replace(/\n\s*\*\s?/g, " "), "hook on " + spaced + " ("]]
+    .filter(([, t, list]) => !flat(t).includes(WAITS) || !flat(t).includes(list)).map(([f]) => f), [],
+    "the Notification matcher is every documented wait, quota_auto_resume_stale included — with the grant on it rings \"waiting\" (CLAUDE.md, CHANGELOG, the hook's header: the clause whole, and hooks.json's matcher as it is)");
+  // the README's waits for you: the sentence whole, the usage limit's wait included
+  ok(flat(en).includes("- **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you (a permission prompt, an MCP form or a link an MCP server asks you to open, a background session's question, a usage limit that reset while the computer slept — the run stopped at the limit and Claude Code waits for your Enter —, or about a minute of idle in a terminal):"),
+    "README: the waits that ring \"waiting\" with the run on — the usage limit that reset while the computer slept included (the sentence whole)");
   // the README's numbers are the code's: the Stop's wait (POLL_MS × POLL_MAX) and the cold path's file checks (counted here)
   const NH = require(H.HOOK);
   const capS = (NH.POLL_MS * NH.POLL_MAX) / 1000;
