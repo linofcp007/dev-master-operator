@@ -83,31 +83,41 @@ The full list is dev-spec-driven's:
 ## Notifications
 
 - **When a run ends.** dev-spec-driven writes an end notice — its own words, in the feature's language — when an autopilot ends
-  in a session; in an interactive terminal it also rings the terminal itself. The operator's hook shows that notice the next time
-  Claude Code waits for you in that session (a permission prompt, an MCP form, a background session's question, or about a minute
-  of idle after the end in a terminal), then deletes it: one notification per end, even when two arrive at once.
-- **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you: "The dev-spec autopilot is on in
-  this Claude Code session, and Claude Code is waiting for you." — in your system's language (English, Portuguese, Spanish).
+  in a session; in an interactive terminal it also rings the terminal itself. The operator's Stop hook shows that notice at the
+  end of the turn, then deletes it: one notification per end, even when two hooks reach it at once. The hook runs in the
+  background (it never delays a turn) on every surface where Claude Code runs Stop hooks — a terminal session and the VS Code
+  extension alike. While dev-spec-driven is still deciding at that turn's end whether the run goes on, the hook waits for its
+  answer — a look every quarter of a second, 12 s at most: the end notice → shown; the run going on → nothing.
+- **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you (a permission prompt, an MCP
+  form, a background session's question, or about a minute of idle in a terminal): "The dev-spec autopilot is on in this Claude
+  Code session, and Claude Code is waiting for you." — in your system's language (English, Portuguese, Spanish). The same moments
+  also show an end notice the Stop hook did not reach in time.
+- **What it relies on.** Two files dev-spec-driven keeps per session in the OS temp folder: the autopilot's grant (while it is on)
+  and the end notice (its text, at most 1 KB). dev-spec-driven writes the end notice **before** it removes the grant, rewrites the
+  grant when the run goes on, and removes the session's end notice whenever you type in that session. The operator reads the
+  notice's text and the grant's existence — never anything else of dev-spec-driven's.
 - **How.** Windows: Windows PowerShell's built-in toast (Windows 10 / 11; no module, no script file, no policy change). macOS:
   `osascript`. Linux: `notify-send` when it is installed. Each started by its full path, the text passed as data, never as code.
 - **Nothing leaves this machine** — no service, no account, no network (`plugin.json` declares no host). Focus Assist or Do Not
   Disturb may hide a notification.
-- **Cost in your other sessions** (the plugin is user-wide): when Claude Code waits for you, one Node start and two file checks in
-  the temp folder. Nothing is written, nothing else is loaded.
+- **Cost in your other sessions** (the plugin is user-wide): at each turn's end (in the background) and each time Claude Code waits
+  for you, one Node start and two file checks in the temp folder. Nothing is written, nothing else is loaded, nothing waits.
 
 ## Stated limits
 
-- **The VS Code extension: no notification when a run simply ends (measured headless; the extension itself unmeasured).** In a
-  session hosted through the Agent SDK — as the VS Code extension hosts Claude Code — Notification `idle_prompt` never fired in 79 s
-  and 100 s of idle (two runs, Claude Code 2.1.335), while `permission_prompt` fired about 6.5 s after a permission request and
-  this plugin's hook showed the planted end notice. So in VS Code the bell rings while a run waits on a permission prompt, but a
-  run that ends rings nothing until the next permission prompt of that session — and dev-spec's terminal ring never shows there
-  either. In a terminal session `idle_prompt` is documented (about 60 s after the end); unmeasured here.
+- **Measured headless, not in the VS Code extension itself** (Claude Code 2.1.335, a session hosted through the Agent SDK — as
+  the VS Code extension hosts Claude Code). Notification `idle_prompt` never fired in 79 s and 100 s of idle — which is why a run's
+  end rings from the Stop hook. This plugin's background Stop hook fired at each turn's end and showed a planted end notice; with
+  the grant on, it waited and showed a notice written a second after the turn ended. `permission_prompt` fired about 6.5 s after
+  a permission request. So in VS Code the "waiting" notification comes at a permission prompt or an MCP form, not from idle; in a
+  terminal `idle_prompt` is documented (about a minute) and unmeasured here.
+- **An end decided late.** If dev-spec-driven decides the end more than 12 s after the turn ended, the Stop hook has stopped
+  waiting: the notice is shown at that session's next notification — or never, if you type first (typing removes it; you are
+  there anyway).
 - **The terminal ring (OSC 9) in Windows Terminal** — dev-spec's, at a run's end: unmeasured.
 - **macOS and Linux notifications** are built but unmeasured. Any notification depends on the OS's settings.
-- **A notice you did not see in time** (you typed before any notification came) is shown at that session's next notification —
-  late, but about that session's last run. dev-spec removes a stale notice when you type a new autopilot line.
-- **A background session** (`claude --bg`) rings nothing at its end.
+- **A background session** (`claude --bg`), and a one-shot `claude -p` that exits at the turn's end: whether the background Stop
+  hook gets to ring there is unmeasured.
 - **A closed terminal ends the run.** A machine that sleeps: the session waits and resumes on wake (unmeasured).
 - **The hook fails silent.** If Node can't start, or the notifier is missing, fails or hangs (8 s), there is no notification.
 - **The run's own limits** (dev-spec-driven's, stated in its docs): only a line you type starts a run, but a new Claude Code process
@@ -149,8 +159,12 @@ cujas tarefas aprovaste. O operador acrescenta só duas coisas:
   mensagem) termina uma execução em curso.
 - **A campainha** — uma notificação no ambiente de trabalho deste computador quando uma execução termina (o aviso de fim do
   dev-spec, nas palavras dele e na língua da feature) ou enquanto o piloto automático está ligado e o Claude Code está à tua espera
-  (em português, inglês ou espanhol, conforme o idioma do sistema). Windows: a notificação do Windows PowerShell, sem módulos nem
-  ficheiros de script; macOS: `osascript`; Linux: `notify-send`. Nada sai deste computador: sem serviço, sem conta, sem rede.
+  (em português, inglês ou espanhol, conforme o idioma do sistema). O fim toca a partir de um hook Stop que corre em segundo plano
+  no fim de cada turno (nunca o atrasa), no terminal e na extensão do VS Code: se o dev-spec ainda está a decidir se a execução
+  continua, o hook espera pela resposta (12 s no máximo). Conta com uma ordem do dev-spec-driven: o aviso de fim é escrito ANTES
+  de a concessão do piloto automático ser removida, a concessão é reescrita quando a execução continua, e o aviso é apagado sempre
+  que escreves nessa sessão. Windows: a notificação do Windows PowerShell, sem módulos nem ficheiros de script; macOS:
+  `osascript`; Linux: `notify-send`. Nada sai deste computador: sem serviço, sem conta, sem rede.
 
 Não tem motor, nem servidor MCP, nem agentes, nem definições próprias; nunca aprova, assina, faz merge ou push.
 
@@ -163,11 +177,14 @@ Claude Code envia uma mensagem — e qualquer mensagem termina a execução.
 ponto, vês depois, no relatório. Todos os gates continuam a valer; merge, push e assinatura continuam teus. A lista completa está
 no `references/subagent-execution.md` do dev-spec-driven (More autonomy, The autopilot).
 
-**Limites declarados:** na extensão do VS Code (um anfitrião do Agent SDK) o `idle_prompt` não disparou em 79 s nem em 100 s de
-inatividade (medido sem interface), enquanto o `permission_prompt` disparou e o hook mostrou o aviso — por isso aí a campainha toca
-enquanto a execução espera por uma permissão, mas não quando ela simplesmente termina; no terminal o `idle_prompt` está
-documentado mas não foi medido aqui, tal como o OSC 9 no Windows Terminal e as notificações no macOS e no Linux. Uma sessão em
-segundo plano (`claude --bg`) não toca no fim. Um terminal fechado termina a execução. Os limites da própria execução (um
+**Limites declarados:** medido sem interface, num anfitrião do Agent SDK (como a extensão do VS Code aloja o Claude Code): o
+`idle_prompt` não disparou em 79 s nem em 100 s de inatividade, e o hook Stop em segundo plano disparou no fim de cada turno e
+mostrou o aviso — também um aviso escrito um segundo depois do fim, com a concessão ligada; na própria extensão não foi medido. No
+VS Code, a notificação "à tua espera" chega num pedido de permissão ou num formulário MCP, não pela inatividade. Um fim que o
+dev-spec decida mais de 12 s depois do fim do turno toca na notificação seguinte dessa sessão (ou nunca, se escreveres antes). No
+terminal o `idle_prompt` está documentado mas não foi medido aqui, tal como o OSC 9 no Windows Terminal, as notificações no macOS
+e no Linux, e uma sessão em segundo plano (`claude --bg`) ou um `claude -p` que sai no fim do turno. Um terminal fechado termina a
+execução. Os limites da própria execução (um
 processo novo do Claude Code que o agente abra parece escrito por ti; um ficheiro de concessão escrito pelo agente atravessa
 checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação dele.
 

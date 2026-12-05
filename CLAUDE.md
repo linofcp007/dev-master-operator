@@ -3,9 +3,10 @@
 Context for anyone (human or Claude) working on this plugin. Read it before changing anything.
 
 ## What this is
-A Claude Code plugin: a front door (`/operate`) and a bell (a Notification hook) over dev-spec-driven's autopilot run. **No
-engine.** The run — the grant, the push, the stops, the queue, the run record, the end notice — is dev-spec-driven's; anything that
-needs an engine belongs there, behind its facade, never here. No MCP server, no agents, no settings of its own.
+A Claude Code plugin: a front door (`/operate`) and a bell (an async Stop hook and a Notification hook) over dev-spec-driven's
+autopilot run. **No engine.** The run — the grant, the push, the stops, the queue, the run record, the end notice — is
+dev-spec-driven's; anything that needs an engine belongs there, behind its facade, never here. No MCP server, no agents, no
+settings of its own.
 
 ## Hard constraints (the owner's)
 - **No pull requests, no GitHub Actions, no hosted CI, no Dependabot / Renovate.** Branch locally, test locally (`npm test`,
@@ -24,10 +25,14 @@ needs an engine belongs there, behind its facade, never here. No MCP server, no 
 ## The contract with dev-spec-driven (frozen — a change is a change in BOTH repositories)
 Two files in the OS temp folder, per Claude Code session, named by dev-spec-driven's `hooks/hook-utils.js` `sessionFlagFile(kind,
 id)` = `<os.tmpdir()>/dev-spec-<kind>-<first 16 hex of sha1(String(id))>.flag`:
-- `sessionFlagFile("autopilot", id)` — the grant. The operator reads its EXISTENCE only (a regular file of this account's), never its
-  format.
+- `sessionFlagFile("autopilot", id)` — the grant. The operator reads its EXISTENCE (a regular file of this account's) and, during a
+  Stop's wait, its lstat's ino / mtimeMs / size — never its content or format.
 - `sessionFlagFile("autopilot-end", id)` — the end notice: the text only, ≤ 1 KB, written by dev-spec when an autopilot ends in that
   session. The operator claims it (rename), shows it, deletes it.
+- **The order the Stop's wait relies on** (DECISIONS-OP Amendment 1): dev-spec writes the end notice BEFORE it removes the grant
+  (so during a Stop, at every instant at least one of the two files exists until the end is announced — a reader that finds
+  neither knows no end is coming); it rewrites the grant when the run goes on (another ino / mtimeMs / size); and any prompt of the
+  session removes its end notice.
 `tests/02-names.js` pins both names with the fixed session id `16df1e86-5bd9-41e3-9103-241b2b1595df` →
 `dev-spec-autopilot-c448625feaa107e6.flag` / `dev-spec-autopilot-end-c448625feaa107e6.flag`; dev-spec-driven pins the same.
 The operator never names a dev-spec file beyond these two, never reads `.specs/`, and never copies a dev-spec rule (finding the
@@ -39,8 +44,8 @@ plugin: its end notice is a file any notifier may read.
 .claude-plugin/plugin.json      name, version, commands, network.hosts [] — NO hooks key, no mcpServers
 .claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
 commands/operate.md             /operate — user-only prose: dev-spec run report, then run plan, shown as printed
-hooks/hooks.json                ONE entry: Notification idle_prompt|permission_prompt|elicitation_dialog|agent_needs_input
-hooks/notify-hook.js            decide(raw, io) — the notice, else the grant's existence, else nothing; never answers
+hooks/hooks.json                TWO entries: Stop (async, 30 s) · Notification idle_prompt|permission_prompt|elicitation_dialog|agent_needs_input (10 s)
+hooks/notify-hook.js            decide(raw, io) — the notice, else the grant (Stop: wait for dev-spec's outcome; Notification: "waiting"), else nothing
 lib/toast.js                    the OS notifier: PowerShell WinRT toast / osascript / notify-send — absolute path, no shell
 lib/text.js                     the one sentence of its own ("waiting") in EN / PT / PT-BR / ES, by the machine's locale
 scripts/test-runner.js          the suite: each tests/NN-<area>.js in its own hermetic process; last line `N passed, M failed`
@@ -49,14 +54,20 @@ tests/                          01-hook · 02-names · 03-toast · 04-text · 05
 ```
 
 ## The hook's rules
-- **Silent on any trouble, never an answer.** No stdout on any path, exit 0 always (a Notification hook can't block; this one has
-  nothing to tell Claude Code).
-- **Cheap where nothing runs:** one sha1 per name and TWO lstats in a session where no autopilot ran; `lib/` loads only when a
-  toast is due. `tests/01-hook.js` (in-process, an fs that counts) and `tests/05-process.js` (a spawned hook with a recorder
-  preload: fs calls under its temp folder, modules loaded) hold the count — a count, never a time.
+- **Silent on any trouble, never an answer.** No stdout on any path, exit 0 always (a Notification hook can't block, an async Stop
+  hook's output is never read; this one has nothing to tell Claude Code). Events: Notification and Stop; any other (or none named)
+  → silent with no file call.
+- **Cheap where nothing runs:** one sha1 per name and TWO lstats in a session where no autopilot ran, on either event — no wait;
+  `lib/` loads only when a toast is due. `tests/01-hook.js` (in-process, an fs that counts) and `tests/05-process.js` (a spawned
+  hook with a recorder preload: fs calls under its temp folder, modules loaded) hold the count — a count, never a time.
+- **The Stop's wait** (the grant on, no notice at the start): a look every `POLL_MS` (250), at most `POLL_MAX` (48 — 12 s, past
+  dev-spec's own 10 s Stop hook, under the entry's 30 s with the toast's 8 s; `tests/06-package.js` holds the relation). Each look:
+  the notice (→ claim, toast, done); the grant (gone → one last look for the notice, then done; another ino / mtimeMs / size →
+  done, silent). At the cap: silent — never the "waiting" toast from a Stop. The sleep is `Atomics.wait` (no CPU, no timer); the
+  tests inject `io.sleep`, which counts the looks and lets dev-spec act at the k-th.
 - **The notice:** lstat (a regular file of this account's, ≤ 1 KB) → rename to a claim name of this process's own → open
   `O_RDONLY | O_NONBLOCK | O_NOFOLLOW` (where defined) → judged by the fd's own fstat → read ≤ 1 KB → close → unlink. The rename
-  is the arbiter between two notifications at once; Windows has no `O_NOFOLLOW` (the lstat before the claim is the guard there —
+  is the arbiter between two hooks at once (two notifications, or a Stop and a notification); Windows has no `O_NOFOLLOW` (the lstat before the claim is the guard there —
   only this account writes in its temp folder).
 - **The notifier:** by its absolute path (a bare name would be looked up in the project first on Windows); its working folder the
   plugin's own; `stdio: "ignore"`, `windowsHide`, a timeout under the hook's 10 s; the text in the environment (Windows) or as

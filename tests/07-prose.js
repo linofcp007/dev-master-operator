@@ -77,4 +77,8 @@ H.main(() => {
   ok(/^## Stated limits$/m.test(en) && /idle_prompt/.test(en) && /VS Code/.test(en) && /Windows Terminal/.test(en) && /unmeasured/i.test(en), "README: the stated limits — the VS Code / terminal notification and OSC 9 cases unmeasured");
   ok(/^## Uninstall$/m.test(en) && en.includes("/plugin uninstall dev-master-operator@dev-master-operator-marketplace"), "README: how to uninstall");
   ok(en.includes("**Nothing leaves this machine** — no service, no account, no network"),"README: nothing leaves the machine — no service, no account, no network");
+  ok(en.includes("dev-spec-driven writes the end notice **before** it removes the grant, rewrites the\n  grant when the run goes on, and removes the session's end notice whenever you type in that session") &&
+    /Stop hook/.test(en) && /never delays a turn/.test(en), "README: the end rings from a background Stop hook, and the order it relies on is stated (notice before the grant's removal; a rewrite when the run goes on; a prompt removes the notice)");
+  const pt = ptAt === -1 ? "" : readme.slice(ptAt);
+  ok(/escrito ANTES\s+de a concessão do piloto automático ser removida/.test(pt) && /hook Stop/.test(pt), "README (PT): the same order, and the Stop hook");
 });
