@@ -62,16 +62,30 @@ H.main(() => {
   ok(body.indexOf("dev-spec run report") !== -1 && body.indexOf("dev-spec run report") < body.indexOf("dev-spec run plan"), "/operate runs dev-spec's own `run report`, then `run plan`");
   ok(/runnable CLI line dev-spec-driven's\s+MCP server names/.test(body) && /bare\s+`dev-spec` only when it is on PATH/.test(body), "…through the runnable CLI line dev-spec-driven's MCP server names (dev-spec on PATH only when it is)");
   ok(/exactly as printed/.test(body), "…and shows both outputs exactly as printed");
-  ok(/Never type it, never put it in a prompt, a schedule \(CronCreate, ScheduleWakeup,\s+\/loop\) or a new Claude Code process/.test(body) && /only the user starts a run, by typing it/.test(body),
-    "/operate never types, schedules or relaunches the line it shows: only the user starts a run");
+  // the model-facing text names no way to start one (no Claude Code command line): a prohibition listing them would point at them
+  ok(/Never start a run in any way: only the user starts one, by typing that line/.test(body) && !/\bclaude\s+--?[a-z]/i.test(body),
+    "/operate never starts a run, in any way — only the user does, by typing the line — and names no Claude Code command line");
+  ok(/This message ended any autopilot run that was on in this session — any message the user types ends one/.test(body),
+    "/operate says its own message ended any run on in the session (any message the user types ends one)");
   ok(/dev-spec-driven\s+1\.47\.0 or later/.test(body), "/operate names the dev-spec-driven it needs (1.47.0 or later) when `run` is missing");
   ok(/Never approve a phase, sign anything off, merge or push/.test(body), "/operate never approves, signs off, merges or pushes");
 
   // ---- the README's promises ---------------------------------------------------------------------------------------------------
   const en = ptAt === -1 ? readme : readme.slice(0, ptAt);
-  ok(en.includes("/executeTask --autopilot run away"), "README: the line the user types is dev-spec's own `/executeTask --autopilot run away`");
-  ok(en.includes("$env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude") &&
-    en.includes("CLAUDE_CODE_RETRY_WATCHDOG=1 CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=21600000 claude"), "README: the per-launch watchdog line (PowerShell and POSIX, a 6 h cap)");
+  const pt = ptAt === -1 ? "" : readme.slice(ptAt);
+  ok(en.includes("the one the plan prints: `/executeTask --autopilot run`, or `/executeTask --autopilot run away`") &&
+    /`\/executeTask --autopilot run away`[^.]*approval guard is at ask or\s+deny — at off, the guard's default, dev-spec-driven refuses `away`/.test(en) &&
+    /`\/executeTask --autopilot run` \([^)]*`\/executeTask --autopilot run away` quando o\s+guarda de aprovações dele está em ask ou deny — em off/.test(pt),
+    "README (EN + PT): the line to type is the plan's — `/executeTask --autopilot run`, or `… run away` only with dev-spec's approval guard at ask or deny (refused at off)");
+  // the PowerShell watchdog line is per launch: `$env:` lasts as long as the window, so both variables are set in a try and removed,
+  // both, in its finally (which runs after Ctrl+C too) — dev-spec-driven's `run plan` prints the same line
+  const PS = "try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }";
+  const count = (t, s) => t.split(s).length - 1;
+  ok(count(en, PS) === 1 && count(pt, PS) === 1 && count(readme, "$env:CLAUDE_CODE_RETRY_WATCHDOG='1'") === 2 &&
+    en.includes("CLAUDE_CODE_RETRY_WATCHDOG=1 CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=21600000 claude"),
+    "README (EN + PT): the per-launch watchdog line — PowerShell's sets both variables in a try and removes both in its finally (no bare `$env:` line left); POSIX's per process; a 6 h cap");
+  ok(/`finally`, which runs when that `claude` exits — Ctrl\+C included/.test(en) && /remove-as no `finally`, que corre quando esse `claude` termina — também com Ctrl\+C/.test(pt),
+    "README (EN + PT): the PowerShell caveat stated in both — `$env:` lasts the window; the finally runs when that claude exits, Ctrl+C included");
   ok(!/"env"\s*:/.test(readme), "README: never a settings.json `env` snippet (a user-wide watchdog makes every session wait silently at a limit)");
   ok(en.includes("https://github.com/linofcp007/dev-spec-driven/blob/main/skills/dev-spec-driven/references/subagent-execution.md"), "README: what each checkpoint loses — a link to dev-spec-driven's own text");
   ok(/^## Stated limits$/m.test(en) && /idle_prompt/.test(en) && /VS Code/.test(en) && /Windows Terminal/.test(en) && /unmeasured/i.test(en), "README: the stated limits — the VS Code / terminal notification and OSC 9 cases unmeasured");
@@ -79,6 +93,25 @@ H.main(() => {
   ok(en.includes("**Nothing leaves this machine** — no service, no account, no network"),"README: nothing leaves the machine — no service, no account, no network");
   ok(en.includes("dev-spec-driven writes the end notice **before** it removes the grant, rewrites the\n  grant when the run goes on, and removes the session's end notice whenever you type in that session") &&
     /Stop hook/.test(en) && /never delays a turn/.test(en), "README: the end rings from a background Stop hook, and the order it relies on is stated (notice before the grant's removal; a rewrite when the run goes on; a prompt removes the notice)");
-  const pt = ptAt === -1 ? "" : readme.slice(ptAt);
   ok(/escrito ANTES\s+de a concessão do piloto automático ser removida/.test(pt) && /hook Stop/.test(pt), "README (PT): the same order, and the Stop hook");
+  // a merge / push / sign-off point under `run`: that feature waits, the run goes on (only `all` ends there)
+  ok(!/the run stops and waits there/.test(en) && /that feature waits for you there — with `run`, the run goes on with\s+the next feature; with `all`, the autopilot ends there/.test(en),
+    "README: at a merge, a push or a sign-off, that feature waits for you — with `run` the run goes on with the next feature, with `all` the autopilot ends");
+  // whose language dev-spec's end notice speaks: the project's for a run, the feature's for one feature
+  ok(!/in the feature's language/.test(en) && /in the project's language for a run \(the feature's\s+for one feature\)/.test(en) && /na língua do projeto numa execução e na da feature numa só feature/.test(pt),
+    "README (EN + PT): the end notice is in the project's language for a run, the feature's for one feature");
+  // Claude Code's documented `-p` teardown: it kills an async hook still running
+  ok(/A one-shot `claude -p`\*\* kills any background hook still running at its teardown \(Claude Code's documentation\)/.test(en) &&
+    /Um `claude -p` mata os hooks em segundo plano que ainda correm quando\s+termina \(documentação do Claude Code\)/.test(pt),
+    "README (EN + PT): a one-shot `claude -p` kills any background hook still running at its teardown (documented) — it may never ring");
+  // the README's numbers are the code's: the Stop's wait (POLL_MS × POLL_MAX) and the cold path's file checks (counted here)
+  const NH = require(H.HOOK);
+  const capS = (NH.POLL_MS * NH.POLL_MAX) / 1000;
+  ok(NH.POLL_MS === 250 && en.includes(`a look every quarter of a second, ${capS} s at most`) && en.includes(`more than ${capS} s after the turn ended`) &&
+    pt.includes(`(${capS} s no máximo)`) && pt.includes(`mais de ${capS} s depois`), `README (EN + PT): the Stop's wait as the code has it — a look every 250 ms, ${capS} s at most`);
+  const { fs: CF, counts } = H.countingFs();
+  NH.decide(H.payload("07-prose-a-session-with-no-autopilot"), { fs: CF, tmpdir: H.tmpDir("cold-"), toast: () => true });
+  const words = ["no", "one", "two", "three", "four", "five", "six"];
+  ok(Object.keys(counts).join() === "lstatSync" && en.includes(`one Node start and ${words[counts.lstatSync]} file checks in the temp folder`),
+    `README: the cost in another session is the counted one — ${words[counts.lstatSync]} file checks (lstat), nothing else`);
 });

@@ -2,9 +2,9 @@
 
 A front door and a bell over [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven)'s autopilot run, for Claude Code.
 
-dev-spec-driven 1.47.0 can run a project's roadmap unattended: you type `/executeTask --autopilot run away`, and it works through
-the features whose tasks you approved, one at a time, while you are away. dev-master-operator adds two small things around that
-run and nothing else:
+dev-spec-driven 1.47.0 can run a project's roadmap unattended: you type `/executeTask --autopilot run` — or
+`/executeTask --autopilot run away` when its approval guard is at ask or deny — and it works through the features whose tasks you
+approved, one at a time, while you are away. dev-master-operator adds two small things around that run and nothing else:
 
 - **The front door — `/operate`.** Shows the last run's report and the plan for the next one, both printed by dev-spec-driven's
   own CLI (`dev-spec run report`, `dev-spec run plan`), with the line that starts a run. The line stays yours to type.
@@ -35,9 +35,10 @@ On Claude Code 2.1.275 or later, one step: `/plugin install dev-master-operator 
    run (each feature's end, ticks, checkpoints passed unseen, decisions, its next step now) and the next one (the queue, the
    features skipped and why, the approval guard, whether dev-guardian's gate is one of the project's checks, the line to type and
    the watchdog line).
-2. **Type the line yourself:** `/executeTask --autopilot run away` — or `/executeTask --autopilot run` to stay at hand. It is
-   dev-spec-driven's own command; `/operate` never types it, never schedules it and never starts a Claude Code process with it.
-   A feature named `run` or `all` is typed before the flag.
+2. **Type the line yourself** — the one the plan prints: `/executeTask --autopilot run`, or `/executeTask --autopilot run away`
+   (Claude's questions refused: it takes the reversible path and records it) when dev-spec-driven's approval guard is at ask or
+   deny — at off, the guard's default, dev-spec-driven refuses `away`. It is dev-spec-driven's own command; `/operate` never types
+   it, never schedules it and never starts a Claude Code process with it. A feature named `run` or `all` is typed before the flag.
 3. **Walk away.** dev-spec-driven takes the queue one feature at a time (subagent execution: an implementer and a reviewer per
    task). The run ends at the end of the queue, after two features in a row with no task ticked, when a feature pauses for you
    while one of its agents is still running, or at **any** message you type.
@@ -51,7 +52,7 @@ the night's session with it, for that launch only:
 PowerShell:
 
 ```powershell
-$env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude
+try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }
 ```
 
 POSIX shells:
@@ -62,8 +63,9 @@ CLAUDE_CODE_RETRY_WATCHDOG=1 CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=
 
 - `21600000` ms is 6 hours: a weekly limit ends the run instead of keeping it waiting for days.
 - **Per launch, never in `settings.json`.** Set there, it would make every session you open wait silently for hours at a limit.
-  In PowerShell the two variables stay set in that window: close it (or run `Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG*`) before
-  you use it for an ordinary session.
+  A PowerShell `$env:` variable lasts as long as its window, so the line sets both inside a `try` and removes them in its
+  `finally`, which runs when that `claude` exits — Ctrl+C included: the window's next `claude` is an ordinary one. The POSIX line
+  sets them for that one process only.
 - Without the watchdog, Claude Code's auto-continue at a usage limit sends a prompt — and any prompt ends the run (the safe
   side). The watchdog at a real limit is unmeasured.
 - The VS Code extension starts Claude Code itself: the line is for a session you start in a terminal.
@@ -74,7 +76,8 @@ A feature's tasks are split into sections, each ending at a `**Checkpoint:**` wh
 work. Under `all` and `run` the agent does not stop there: it writes the checkpoint's summary and goes on. What you would have
 checked at that point — the screens, the behaviour, the rulings made so far — you check afterwards, from the report, and nothing
 waits for your word between sections. Every enforced gate still runs: phase approvals, the evidence gate, the approval guard,
-finish's blockers. A merge, a push or a sign-off stays yours: the run stops and waits there (a rule the agent follows, not a hook).
+finish's blockers. A merge, a push or a sign-off stays yours: that feature waits for you there — with `run`, the run goes on with
+the next feature; with `all`, the autopilot ends there (a rule the agent follows, not a hook).
 
 The full list is dev-spec-driven's:
 [references/subagent-execution.md](https://github.com/linofcp007/dev-spec-driven/blob/main/skills/dev-spec-driven/references/subagent-execution.md)
@@ -82,14 +85,14 @@ The full list is dev-spec-driven's:
 
 ## Notifications
 
-- **When a run ends.** dev-spec-driven writes an end notice — its own words, in the feature's language — when an autopilot ends
-  in a session; in an interactive terminal it also rings the terminal itself. The operator's Stop hook shows that notice at the
+- **When a run ends.** dev-spec-driven writes an end notice — its own words, in the project's language for a run (the feature's
+  for one feature) — when an autopilot ends in a session; in an interactive terminal it also rings the terminal itself. The operator's Stop hook shows that notice at the
   end of the turn, then deletes it: one notification per end, even when two hooks reach it at once. The hook runs in the
   background (it never delays a turn) on every surface where Claude Code runs Stop hooks — a terminal session and the VS Code
   extension alike. While dev-spec-driven is still deciding at that turn's end whether the run goes on, the hook waits for its
   answer — a look every quarter of a second, 12 s at most: the end notice → shown; the run going on → nothing.
 - **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you (a permission prompt, an MCP
-  form, a background session's question, or about a minute of idle in a terminal): "The dev-spec autopilot is on in this Claude
+  form or a link an MCP server asks you to open, a background session's question, or about a minute of idle in a terminal): "The dev-spec autopilot is on in this Claude
   Code session, and Claude Code is waiting for you." — in your system's language (English, Portuguese, Spanish). The same moments
   also show an end notice the Stop hook did not reach in time.
 - **What it relies on.** Two files dev-spec-driven keeps per session in the OS temp folder: the autopilot's grant (while it is on)
@@ -116,8 +119,9 @@ The full list is dev-spec-driven's:
   there anyway).
 - **The terminal ring (OSC 9) in Windows Terminal** — dev-spec's, at a run's end: unmeasured.
 - **macOS and Linux notifications** are built but unmeasured. Any notification depends on the OS's settings.
-- **A background session** (`claude --bg`), and a one-shot `claude -p` that exits at the turn's end: whether the background Stop
-  hook gets to ring there is unmeasured.
+- **A one-shot `claude -p`** kills any background hook still running at its teardown (Claude Code's documentation): a `-p`
+  session that exits when the run ends may never ring. **A background session** (`claude --bg`): whether the background Stop hook
+  gets to ring there is unmeasured.
 - **A closed terminal ends the run.** A machine that sleeps: the session waits and resumes on wake (unmeasured).
 - **The hook fails silent.** If Node can't start, or the notifier is missing, fails or hangs (8 s), there is no notification.
 - **The run's own limits** (dev-spec-driven's, stated in its docs): only a line you type starts a run, but a new Claude Code process
@@ -150,15 +154,16 @@ MIT — see [LICENSE](LICENSE).
 
 O dev-master-operator é uma porta de entrada e uma campainha para a execução em piloto automático do
 [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code. O dev-spec-driven 1.47.0 consegue percorrer o
-roadmap de um projeto sem ninguém a ver: escreves `/executeTask --autopilot run away` e ele trata, uma de cada vez, das features
-cujas tarefas aprovaste. O operador acrescenta só duas coisas:
+roadmap de um projeto sem ninguém a ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o
+guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez,
+das features cujas tarefas aprovaste. O operador acrescenta só duas coisas:
 
 - **`/operate`** — mostra o relatório da última execução e o plano da próxima, ambos impressos pela própria CLI do
   dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Essa linha és tu que a escreves: o
   `/operate` nunca a escreve, nunca a agenda e nunca abre um processo do Claude Code com ela. Escrever o `/operate` (ou qualquer
   mensagem) termina uma execução em curso.
 - **A campainha** — uma notificação no ambiente de trabalho deste computador quando uma execução termina (o aviso de fim do
-  dev-spec, nas palavras dele e na língua da feature) ou enquanto o piloto automático está ligado e o Claude Code está à tua espera
+  dev-spec, nas palavras dele, na língua do projeto numa execução e na da feature numa só feature) ou enquanto o piloto automático está ligado e o Claude Code está à tua espera
   (em português, inglês ou espanhol, conforme o idioma do sistema). O fim toca a partir de um hook Stop que corre em segundo plano
   no fim de cada turno (nunca o atrasa), no terminal e na extensão do VS Code: se o dev-spec ainda está a decidir se a execução
   continua, o hook espera pela resposta (12 s no máximo). Conta com uma ordem do dev-spec-driven: o aviso de fim é escrito ANTES
@@ -169,8 +174,10 @@ cujas tarefas aprovaste. O operador acrescenta só duas coisas:
 Não tem motor, nem servidor MCP, nem agentes, nem definições próprias; nunca aprova, assina, faz merge ou push.
 
 **Acordar depois de um limite de utilização:** arranca a sessão da noite com o watchdog do Claude Code, só nesse arranque
-(PowerShell: `$env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude`).
-Nunca no `settings.json`: aí, todas as sessões ficariam horas à espera num limite, sem aviso. Sem watchdog, o auto-continue do
+(PowerShell: `try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }`).
+Uma variável `$env:` do PowerShell dura enquanto a janela estiver aberta: por isso a linha define as duas dentro de um `try` e
+remove-as no `finally`, que corre quando esse `claude` termina — também com Ctrl+C —, e o `claude` seguinte nessa janela é um
+arranque normal. Nunca no `settings.json`: aí, todas as sessões ficariam horas à espera num limite, sem aviso. Sem watchdog, o auto-continue do
 Claude Code envia uma mensagem — e qualquer mensagem termina a execução.
 
 **O que cada checkpoint perde:** com `all` e `run`, o agente escreve o resumo do checkpoint e continua; o que verias nesse
@@ -183,7 +190,8 @@ mostrou o aviso — também um aviso escrito um segundo depois do fim, com a con
 VS Code, a notificação "à tua espera" chega num pedido de permissão ou num formulário MCP, não pela inatividade. Um fim que o
 dev-spec decida mais de 12 s depois do fim do turno toca na notificação seguinte dessa sessão (ou nunca, se escreveres antes). No
 terminal o `idle_prompt` está documentado mas não foi medido aqui, tal como o OSC 9 no Windows Terminal, as notificações no macOS
-e no Linux, e uma sessão em segundo plano (`claude --bg`) ou um `claude -p` que sai no fim do turno. Um terminal fechado termina a
+e no Linux, e uma sessão em segundo plano (`claude --bg`). Um `claude -p` mata os hooks em segundo plano que ainda correm quando
+termina (documentação do Claude Code): um `-p` que sai no fim da execução pode nunca tocar. Um terminal fechado termina a
 execução. Os limites da própria execução (um
 processo novo do Claude Code que o agente abra parece escrito por ti; um ficheiro de concessão escrito pelo agente atravessa
 checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação dele.

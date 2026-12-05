@@ -13,9 +13,8 @@ place:
 
 - If dev-spec-driven is not installed, or it says it has no `run` command, say that dev-master-operator needs dev-spec-driven
   1.47.0 or later (install or update it with /plugin), and stop.
-- The plan names the line that starts a run. Never type it, never put it in a prompt, a schedule (CronCreate, ScheduleWakeup,
-  /loop) or a new Claude Code process (`claude -p`, `claude --bg`): only the user starts a run, by typing it. If they ask you to,
-  say so.
+- The plan names the line that starts a run. Never start a run in any way: only the user starts one, by typing that line. If they
+  ask you to, say so.
 - This message ended any autopilot run that was on in this session — any message the user types ends one. The report shows where
   it stopped.
 - Never approve a phase, sign anything off, merge or push for this command.

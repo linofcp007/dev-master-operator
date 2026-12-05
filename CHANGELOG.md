@@ -10,12 +10,15 @@ No engine, no MCP server, no agents: the run, its record and the agents that do 
   runnable CLI line dev-spec-driven's MCP server names, and shows both as printed. It never types, schedules or relaunches the line
   the plan names (only the user starts a run), never approves, signs off, merges or pushes. No `!` line and no `allowed-tools`:
   nothing widens what the model may run in its turn. Without dev-spec-driven 1.47.0 or later it says so.
-- **The bell** — `hooks/notify-hook.js`, on two hooks.json entries: an ASYNC Stop entry (exec form, 30 s; it runs in the
-  background and never delays a turn) and a Notification entry (`idle_prompt | permission_prompt | elicitation_dialog |
-  agent_needs_input`, exec form, 10 s); any other event is silent. For the payload's session, dev-spec-driven's end notice
+- **The bell** — `hooks/notify-hook.js`, on two hooks.json entries: an ASYNC Stop entry (exec form; it runs in the background and
+  never delays a turn — Claude Code does not enforce an async hook's timeout, so the hook bounds itself: its 12 s wait, the
+  notifier's 8 s, a 2 s safety net) and a Notification entry (`idle_prompt | permission_prompt | elicitation_dialog |
+  elicitation_url_dialog | agent_needs_input` — Claude Code's own names for its waits for the user; exec form, 10 s); any other
+  event is silent. For the payload's session, dev-spec-driven's end notice
   (`dev-spec-autopilot-end-<h>.flag` in the OS temp folder, ≤ 1 KB, the text only) is shown as a desktop notification and
   deleted — claimed by a rename, so two hooks at once show it once; read through the opened file's own fstat (a regular file of
-  this account's, never a link, a FIFO never waited on).
+  this account's, never a link, a FIFO never waited on). On either event the grant's look comes first, then the notice's: an end
+  landing between the two is seen at the second.
   - **At a turn's end (Stop):** the notice → shown. Else, while the session's autopilot grant exists (`dev-spec-autopilot-<h>.flag`,
     a regular file of this account's, its content never read), the hook waits for dev-spec-driven's own Stop hook's outcome — a
     look every 250 ms, 48 at most (12 s): the notice appears → shown; the grant is gone → one last look for the notice, then done;
@@ -55,8 +58,9 @@ background), one sha1 per name, two lstats in the OS temp folder, no other modul
   form, not from idle (`idle_prompt` did not fire in an SDK host). A terminal's `idle_prompt` (documented, ~60 s) is unmeasured
   here; so is dev-spec's OSC 9 ring in Windows Terminal.
 - An end dev-spec-driven decides more than 12 s after the turn ended is shown at that session's next notification, or never if the
-  user types first (a prompt removes the notice). Whether a background session (`claude --bg`), or a one-shot `claude -p` that
-  exits at the turn's end, lets the async Stop hook ring is unmeasured.
+  user types first (a prompt removes the notice). A one-shot `claude -p` kills any async hook still running at its teardown
+  (documented): a `-p` session that exits when the run ends may never ring. Whether a background session (`claude --bg`) lets the
+  async Stop hook ring is unmeasured.
 - macOS and Linux notifications: built, unmeasured. OS notification settings may hide any notification. The hook fails silent (no
   Node, no notifier, a notifier past 8 s).
 - The run's own limits are dev-spec-driven's (its docs): a new Claude Code process the agent starts looks typed — with `run`, the
