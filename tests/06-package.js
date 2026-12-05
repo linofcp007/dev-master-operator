@@ -41,17 +41,19 @@ H.main(() => {
   eq(Object.keys(hooks.hooks), ["Notification", "Stop"], "hooks.json wires exactly two events: Notification and Stop");
   const n = hooks.hooks.Notification;
   ok(n.length === 1 && n[0].hooks.length === 1, "Notification: one entry, one hook");
-  eq(n[0].matcher.split("|").sort(), ["agent_needs_input", "elicitation_dialog", "idle_prompt", "permission_prompt"], "…on the four types where Claude Code waits for the user (an exact list: letters, _ and | only)");
+  eq(n[0].matcher.split("|").sort(), ["agent_needs_input", "elicitation_dialog", "elicitation_url_dialog", "idle_prompt", "permission_prompt"],
+    "…on the five types Claude Code's hooks documentation names for its waits for the user — a permission prompt, idle, an MCP form, an MCP URL to open, a background session's input (an exact list: letters, _ and | only)");
   ok(/^[A-Za-z0-9_|]+$/.test(n[0].matcher), "…the matcher stays on Claude Code's exact-match path (no regex characters)");
   const EXEC = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/hooks/notify-hook.js"] };
   eq(n[0].hooks[0], { ...EXEC, timeout: 10 }, "…exec form (command node, the file in args — no shell), a 10 s timeout, not async — nothing else");
   const s = hooks.hooks.Stop;
-  eq(s, [{ hooks: [{ ...EXEC, async: true, timeout: 30 }] }], "Stop: one entry, no matcher, exec form on the same file, ASYNC (it never delays a turn), a 30 s timeout — nothing else");
-  // the Stop's wait (a liveness bound): past dev-spec's own Stop hook's 10 s timeout, and under the entry's timeout with a toast's
-  const NH = require(H.HOOK), TS = require("../lib/toast.js");
+  eq(s, [{ hooks: [{ ...EXEC, async: true, timeout: 30 }] }],
+    "Stop: one entry, no matcher, exec form on the same file, ASYNC (it never delays a turn), a 30 s timeout Claude Code does not enforce on an async hook — nothing else");
+  // the Stop's wait (a liveness bound): past dev-spec's own Stop hook's 10 s timeout, so dev-spec's outcome is seen. Claude Code does
+  // not enforce an async hook's timeout: this cap (with the notifier's 8 s and the 2 s safety net) is the hook's own bound.
+  const NH = require(H.HOOK);
   const capMs = NH.POLL_MS * NH.POLL_MAX;
-  ok(capMs > 10000 && capMs + TS.TIMEOUT_MS + 2000 <= s[0].hooks[0].timeout * 1000,
-    `the Stop's wait (${NH.POLL_MAX} looks × ${NH.POLL_MS} ms = ${capMs} ms) outlasts dev-spec's 10 s Stop hook and, with a toast's ${TS.TIMEOUT_MS} ms and 2 s to start, fits the entry's ${s[0].hooks[0].timeout} s`);
+  ok(capMs > 10000, `the Stop's wait (${NH.POLL_MAX} looks × ${NH.POLL_MS} ms = ${capMs} ms) outlasts dev-spec's 10 s Stop hook — the hook's own bound (Claude Code does not enforce an async hook's timeout)`);
   // ---- the owner's hard rules --------------------------------------------------------------------------------------------------
   ok(!files.some((f) => /^bin\//.test(f)), "no top-level bin/ (Claude Desktop's marketplace validator refuses a plugin that ships one)");
   ok(!files.some((f) => /^\.github\/(?:workflows\/|dependabot\.ya?ml$)|(?:^|\/)renovate\.json5?$|(?:^|\/)\.renovaterc/.test(f)), "no GitHub Actions workflow, no Dependabot, no Renovate");
