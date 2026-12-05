@@ -61,7 +61,8 @@ POSIX shells:
 CLAUDE_CODE_RETRY_WATCHDOG=1 CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=21600000 claude
 ```
 
-- `21600000` ms is 6 hours: a weekly limit ends the run instead of keeping it waiting for days.
+- `21600000` ms is 6 hours: a weekly limit ends the run instead of keeping it waiting for days. The cap needs Claude Code
+  2.1.301 or later — an older one ignores it and waits for the reset.
 - **Per launch, never in `settings.json`.** Set there, it would make every session you open wait silently for hours at a limit.
   A PowerShell `$env:` variable lasts as long as its window, so the line sets both inside a `try` and removes them in its
   `finally`, which runs when that `claude` exits — Ctrl+C included: the window's next `claude` is an ordinary one. The POSIX line
@@ -125,6 +126,8 @@ The full list is dev-spec-driven's:
   gets to ring there is unmeasured.
 - **A closed terminal ends the run.** A machine that sleeps: the session waits and resumes on wake (unmeasured).
 - **The hook fails silent.** If Node can't start, or the notifier is missing, fails or hangs (8 s), there is no notification.
+- **A prompt from Claude's own command.** A prompt that a command Claude runs posts into its own session reads as typed to
+  dev-spec-driven and can start a run (dev-spec-driven states it; the same reach as a grant file written by hand).
 - **The run's own limits** (dev-spec-driven's, stated in its docs): only a line you type starts a run, but a new Claude Code process
   the agent starts through its shell (`claude -p`, `claude --bg`) looks typed — and with `run` that reaches the whole runnable
   roadmap; a grant file the agent writes itself pushes it across checkpoints (no enforced gate is loosened); your own line is refused
@@ -179,8 +182,9 @@ Não tem motor, nem servidor MCP, nem agentes, nem definições próprias; nunca
 (PowerShell: `try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }`).
 Uma variável `$env:` do PowerShell dura enquanto a janela estiver aberta: por isso a linha define as duas dentro de um `try` e
 remove-as no `finally`, que corre quando esse `claude` termina — também com Ctrl+C —, e o `claude` seguinte nessa janela é um
-arranque normal. Nunca no `settings.json`: aí, todas as sessões ficariam horas à espera num limite, sem aviso. Sem watchdog, o
-auto-continue do Claude Code envia uma mensagem — e qualquer mensagem termina a execução.
+arranque normal. O teto de 6 h (`21600000` ms) precisa do Claude Code 2.1.301 ou mais recente — um mais antigo ignora-o e espera
+pela reposição do limite. Nunca no `settings.json`: aí, todas as sessões ficariam horas à espera num limite, sem aviso. Sem
+watchdog, o auto-continue do Claude Code envia uma mensagem — e qualquer mensagem termina a execução.
 
 **O que cada checkpoint perde:** com `all` e `run`, o agente escreve o resumo do checkpoint e continua; o que verias nesse
 ponto, vês depois, no relatório. Todos os gates continuam a valer; merge, push e assinatura continuam teus. A lista completa está
@@ -194,9 +198,10 @@ dev-spec decida mais de 12 s depois do fim do turno toca na notificação seguin
 terminal o `idle_prompt` está documentado mas não foi medido aqui, tal como o OSC 9 no Windows Terminal, as notificações no macOS
 e no Linux, e uma sessão em segundo plano (`claude --bg`). Um `claude -p` mata os hooks em segundo plano que ainda correm quando
 termina (documentação do Claude Code): um `-p` que sai no fim da execução pode nunca tocar. Um terminal fechado termina a
-execução. Os limites da própria execução (um processo novo do Claude Code que o agente abra parece escrito por ti; um ficheiro de
-concessão escrito pelo agente atravessa checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação
-dele.
+execução. Uma mensagem que um comando corrido pelo Claude envie para a própria sessão chega ao dev-spec-driven como escrita por ti
+e pode iniciar uma execução (o dev-spec-driven declara-o; o mesmo alcance de um ficheiro de concessão escrito à mão). Os limites
+da própria execução (um processo novo do Claude Code que o agente abra parece escrito por ti; um ficheiro de concessão escrito
+pelo agente atravessa checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação dele.
 
 **Desinstalar:** `/plugin uninstall dev-master-operator@dev-master-operator-marketplace` e
 `/plugin marketplace remove dev-master-operator-marketplace`. Não deixa nada: não muda definições nem escreve ficheiros.

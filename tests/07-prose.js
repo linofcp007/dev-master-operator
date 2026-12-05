@@ -86,9 +86,18 @@ H.main(() => {
     "README (EN + PT): the per-launch watchdog line — PowerShell's sets both variables in a try and removes both in its finally (no bare `$env:` line left); POSIX's per process; a 6 h cap");
   ok(/`finally`, which runs when that `claude` exits — Ctrl\+C included/.test(en) && /remove-as no `finally`, que corre quando esse `claude` termina — também com Ctrl\+C/.test(pt),
     "README (EN + PT): the PowerShell caveat stated in both — `$env:` lasts the window; the finally runs when that claude exits, Ctrl+C included");
+  // the 6 h cap's variable is Claude Code 2.1.301's: an older one ignores it (and waits for the reset)
+  ok(/6 hours: [^\n]*\n?[^\n]*The cap needs Claude Code\s+2\.1\.301 or later — an older one ignores it/.test(en) && /teto de 6 h \(`21600000` ms\) precisa do Claude Code 2\.1\.301 ou mais recente/.test(pt),
+    "README (EN + PT): the watchdog's 6 h cap needs Claude Code 2.1.301 or later (an older one ignores it)");
   ok(!/"env"\s*:/.test(readme), "README: never a settings.json `env` snippet (a user-wide watchdog makes every session wait silently at a limit)");
   ok(en.includes("https://github.com/linofcp007/dev-spec-driven/blob/main/skills/dev-spec-driven/references/subagent-execution.md"), "README: what each checkpoint loses — a link to dev-spec-driven's own text");
   ok(/^## Stated limits$/m.test(en) && /idle_prompt/.test(en) && /VS Code/.test(en) && /Windows Terminal/.test(en) && /unmeasured/i.test(en), "README: the stated limits — the VS Code / terminal notification and OSC 9 cases unmeasured");
+  // a prompt a command Claude runs posts into its own session reads as typed (dev-spec states it) — stated with no recipe: the README
+  // names no socket (nor the command or tool that would post it)
+  ok(/A prompt that a command Claude runs posts into its own session reads as typed to\s+dev-spec-driven and can start a run/.test(en.slice(en.indexOf("## Stated limits"))) &&
+    /Uma mensagem que um comando corrido pelo Claude envie para a própria sessão chega ao dev-spec-driven como escrita por ti\s+e pode iniciar uma execução/.test(pt) &&
+    !/socket/i.test(readme),
+    "README (EN + PT): stated — a prompt a command Claude runs posts into its own session reads as typed and can start a run; no recipe (no socket named)");
   ok(/^## Uninstall$/m.test(en) && en.includes("/plugin uninstall dev-master-operator@dev-master-operator-marketplace"), "README: how to uninstall");
   ok(en.includes("**Nothing leaves this machine** — no service, no account, no network"),"README: nothing leaves the machine — no service, no account, no network");
   ok(en.includes("dev-spec-driven writes the end notice **before** it removes the grant, rewrites the\n  grant when the run goes on, and removes the session's end notice whenever you type in that session") &&

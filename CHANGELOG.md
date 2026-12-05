@@ -63,4 +63,6 @@ background), one sha1 per name, two lstats in the OS temp folder, no other modul
 - macOS and Linux notifications: built, unmeasured. OS notification settings may hide any notification. The hook fails silent (no
   Node, no notifier, a notifier past 8 s).
 - The run's own limits are dev-spec-driven's (its docs): a new Claude Code process the agent starts looks typed — with `run`, the
-  whole runnable roadmap; a grant file the agent writes pushes across checkpoints with no enforced gate loosened.
+  whole runnable roadmap; a prompt that a command Claude runs posts into its own session reads as typed too and can start a run
+  (the same reach as a grant file written by hand); a grant file the agent writes pushes across checkpoints with no enforced gate
+  loosened. The watchdog's 6 h cap needs Claude Code 2.1.301 or later.
