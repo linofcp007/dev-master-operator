@@ -1,0 +1,21 @@
+{
+  "name": "dev-master-operator",
+  "displayName": "Dev Master Operator",
+  "description": "A front door and a bell over dev-spec-driven's autopilot run. /operate shows the last run's report and the plan for the next one, with the line that starts it (yours to type); a Notification hook raises a desktop notification on this machine when a run ends or waits for you. No engine, no MCP server, no agents; nothing leaves the machine. Needs dev-spec-driven 1.47.0 or later.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Carlos Pereira",
+    "email": "carlospereira@prodigitalkey.com"
+  },
+  "homepage": "https://github.com/linofcp007/dev-master-operator",
+  "repository": "https://github.com/linofcp007/dev-master-operator",
+  "keywords": [
+    "dev-spec-driven",
+    "autopilot",
+    "notifications",
+    "spec-driven",
+    "local"
+  ],
+  "license": "MIT",
+  "commands": "./commands/"
+}

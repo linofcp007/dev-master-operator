@@ -1,0 +1,99 @@
+// The hook as a process, as Claude Code starts it (exec form, the payload on stdin): no output, exit 0, the toast it starts, its cost.
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const H = require("./harness.js");
+const { ok, eq } = H;
+
+const SID = "16df1e86-5bd9-41e3-9103-241b2b1595df";
+const RECORD = path.join(H.FIXTURES, "record.js");
+const THROW = path.join(H.FIXTURES, "throw.js");
+
+// A temp folder for the hook (its TMP / TEMP / TMPDIR) and a log folder beside it; on POSIX a notify-send on an absolute PATH entry
+// (the recorder intercepts its start — it never runs).
+function setup() {
+  const tmp = H.tmpDir("proc-");
+  const logs = H.tmpDir("logs-");
+  const env = { TMP: tmp, TEMP: tmp, TMPDIR: tmp, DMO_TEST_LOG: path.join(logs, "log.jsonl"), DMO_TEST_UNDER: tmp };
+  if (process.platform !== "win32" && process.platform !== "darwin") {
+    const bin = H.tmpDir("bin-");
+    fs.writeFileSync(path.join(bin, "notify-send"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    env.PATH = bin + path.delimiter + (process.env.PATH || "");
+  }
+  return { tmp, env, log: env.DMO_TEST_LOG };
+}
+const spawns = (log) => H.readLog(log).filter((e) => e.ev === "spawn");
+const exitOf = (log) => H.readLog(log).find((e) => e.ev === "exit") || { modules: [], counts: {} };
+const quiet = (r) => !r.error && r.status === 0 && r.stdout === "" && r.stderr === "";
+
+H.main(async () => {
+  {
+    const s = setup();
+    const r = H.runHook("", { env: s.env, preload: RECORD });
+    ok(quiet(r), `an empty stdin → exit 0, no output (status ${r.status}, stdout ${JSON.stringify(r.stdout)}, stderr ${JSON.stringify((r.stderr || "").slice(0, 200))})`);
+  }
+  {
+    const s = setup();
+    H.writeNotice(s.tmp, SID, "x");
+    const r = H.runHook("{\"session_id\": \"" + SID, { env: s.env, preload: RECORD });
+    ok(quiet(r) && spawns(s.log).length === 0 && H.exists(path.join(s.tmp, H.flagName("autopilot-end", SID))), "a payload cut short (no JSON) → exit 0, no output, no toast, the notice untouched");
+  }
+  {
+    const s = setup();
+    const text = "dev-spec autopilot: the run ended — 2 done, 1 waiting for you. dev-spec run report";
+    H.writeNotice(s.tmp, SID, text);
+    const r = H.runHook(H.payload(SID), { env: s.env, preload: RECORD });
+    const sp = spawns(s.log);
+    ok(quiet(r) && sp.length === 1 && H.filesLike(s.tmp, "dev-spec-").length === 0,
+      `the end notice, through the process → ONE notifier started, no output, nothing left (spawns ${sp.length})`);
+    const shown = process.platform === "win32" ? [sp[0] && sp[0].title, sp[0] && sp[0].body] : sp[0] ? sp[0].args.slice(-2) : [];
+    eq(shown, ["dev-spec", text], "…showing title dev-spec and dev-spec's text");
+    ok(sp[0] && path.isAbsolute(sp[0].file) && sp[0].opts.shell === undefined && sp[0].opts.windowsHide === true, "…by the notifier's absolute path, no shell");
+  }
+  {
+    const s = setup();
+    H.writeGrant(s.tmp, SID);
+    const r = H.runHook(H.payload(SID, { notification_type: "permission_prompt" }), { env: s.env, preload: RECORD });
+    ok(quiet(r) && spawns(s.log).length === 1, "the grant on, a permission prompt → the waiting toast, through the process");
+  }
+  {
+    // the cost in every session that is not operating: no toast, two lstats in the temp folder, no lib/ module loaded
+    const s = setup();
+    const r = H.runHook(H.payload(SID), { env: s.env, preload: RECORD });
+    const x = exitOf(s.log);
+    const lib = x.modules.filter((m) => m.startsWith(path.join(H.ROOT, "lib")));
+    eq({ quiet: quiet(r), spawns: spawns(s.log).length, counts: x.counts, lib }, { quiet: true, spawns: 0, counts: { lstatSync: 2 }, lib: [] },
+      "no autopilot in the session → no toast, exactly two lstats in the temp folder, no lib/ module loaded (toast.js and text.js wait for a toast)");
+  }
+  {
+    // an exception inside decide is silence, never a block nor a word
+    const s = setup();
+    H.writeNotice(s.tmp, SID, "x");
+    const r = H.runHook(H.payload(SID), { env: s.env, preload: THROW });
+    ok(quiet(r), `decide throws → exit 0, no output (status ${r.status}, stderr ${JSON.stringify((r.stderr || "").slice(0, 200))})`);
+  }
+  {
+    // a stdin that never ends: the safety net decides on what came, then the process exits by itself
+    const s = setup();
+    H.writeNotice(s.tmp, SID, "held stdin");
+    const kid = H.startHook({ env: s.env, preload: RECORD });
+    kid.stdin.write(H.payload(SID));
+    let out = "";
+    kid.stdout.on("data", (d) => { out += d; });
+    const t0 = Date.now();
+    const killer = setTimeout(() => kid.kill(), 9000);
+    const code = await new Promise((resolve) => kid.on("close", (c) => resolve(c)));
+    clearTimeout(killer);
+    const ms = Date.now() - t0;
+    ok(code === 0 && out === "" && ms < 9000 && spawns(s.log).length === 1, `a stdin left open → the hook still rings and exits 0 by itself (${ms} ms, code ${code})`);
+    try { kid.stdin.destroy(); } catch { /* closed */ }
+  }
+  {
+    // hooks/hooks.json's own command line, ${CLAUDE_PLUGIN_ROOT} as Claude Code fills it
+    const hooks = JSON.parse(fs.readFileSync(path.join(H.ROOT, "hooks", "hooks.json"), "utf8"));
+    const h = hooks.hooks.Notification[0].hooks[0];
+    const args = h.args.map((a) => path.resolve(a.split("${CLAUDE_PLUGIN_ROOT}").join(H.ROOT)));
+    eq(args, [H.HOOK], "hooks.json's entry starts this very file (exec form: node + the file, nothing else)");
+  }
+});
