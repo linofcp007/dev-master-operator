@@ -86,15 +86,16 @@ The full list is dev-spec-driven's:
 ## Notifications
 
 - **When a run ends.** dev-spec-driven writes an end notice — its own words, in the project's language for a run (the feature's
-  for one feature) — when an autopilot ends in a session; in an interactive terminal it also rings the terminal itself. The operator's Stop hook shows that notice at the
-  end of the turn, then deletes it: one notification per end, even when two hooks reach it at once. The hook runs in the
-  background (it never delays a turn) on every surface where Claude Code runs Stop hooks — a terminal session and the VS Code
-  extension alike. While dev-spec-driven is still deciding at that turn's end whether the run goes on, the hook waits for its
-  answer — a look every quarter of a second, 12 s at most: the end notice → shown; the run going on → nothing.
+  for one feature) — when an autopilot ends in a session; in an interactive terminal it also rings the terminal itself. The
+  operator's Stop hook shows that notice at the end of the turn, then deletes it: one notification per end, even when two hooks
+  reach it at once. The hook runs in the background (it never delays a turn) on every surface where Claude Code runs Stop hooks —
+  a terminal session and the VS Code extension alike. While dev-spec-driven is still deciding at that turn's end whether the run
+  goes on, the hook waits for its answer — a look every quarter of a second, 12 s at most: the end notice → shown; the run going
+  on → nothing.
 - **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you (a permission prompt, an MCP
-  form or a link an MCP server asks you to open, a background session's question, or about a minute of idle in a terminal): "The dev-spec autopilot is on in this Claude
-  Code session, and Claude Code is waiting for you." — in your system's language (English, Portuguese, Spanish). The same moments
-  also show an end notice the Stop hook did not reach in time.
+  form or a link an MCP server asks you to open, a background session's question, or about a minute of idle in a terminal):
+  "The dev-spec autopilot is on in this Claude Code session, and Claude Code is waiting for you." — in your system's language
+  (English, Portuguese, Spanish). The same moments also show an end notice the Stop hook did not reach in time.
 - **What it relies on.** Two files dev-spec-driven keeps per session in the OS temp folder: the autopilot's grant (while it is on)
   and the end notice (its text, at most 1 KB). dev-spec-driven writes the end notice **before** it removes the grant, rewrites the
   grant when the run goes on, and removes the session's end notice whenever you type in that session. The operator reads the
@@ -163,13 +164,14 @@ das features cujas tarefas aprovaste. O operador acrescenta só duas coisas:
   `/operate` nunca a escreve, nunca a agenda e nunca abre um processo do Claude Code com ela. Escrever o `/operate` (ou qualquer
   mensagem) termina uma execução em curso.
 - **A campainha** — uma notificação no ambiente de trabalho deste computador quando uma execução termina (o aviso de fim do
-  dev-spec, nas palavras dele, na língua do projeto numa execução e na da feature numa só feature) ou enquanto o piloto automático está ligado e o Claude Code está à tua espera
-  (em português, inglês ou espanhol, conforme o idioma do sistema). O fim toca a partir de um hook Stop que corre em segundo plano
-  no fim de cada turno (nunca o atrasa), no terminal e na extensão do VS Code: se o dev-spec ainda está a decidir se a execução
-  continua, o hook espera pela resposta (12 s no máximo). Conta com uma ordem do dev-spec-driven: o aviso de fim é escrito ANTES
-  de a concessão do piloto automático ser removida, a concessão é reescrita quando a execução continua, e o aviso é apagado sempre
-  que escreves nessa sessão. Windows: a notificação do Windows PowerShell, sem módulos nem ficheiros de script; macOS:
-  `osascript`; Linux: `notify-send`. Nada sai deste computador: sem serviço, sem conta, sem rede.
+  dev-spec, nas palavras dele, na língua do projeto numa execução e na da feature numa só feature) ou enquanto o piloto
+  automático está ligado e o Claude Code está à tua espera (em português, inglês ou espanhol, conforme o idioma do sistema). O fim
+  toca a partir de um hook Stop que corre em segundo plano no fim de cada turno (nunca o atrasa), no terminal e na extensão do VS
+  Code: se o dev-spec ainda está a decidir se a execução continua, o hook espera pela resposta (12 s no máximo). Conta com uma
+  ordem do dev-spec-driven: o aviso de fim é escrito ANTES de a concessão do piloto automático ser removida, a concessão é
+  reescrita quando a execução continua, e o aviso é apagado sempre que escreves nessa sessão. Windows: a notificação do Windows
+  PowerShell, sem módulos nem ficheiros de script; macOS: `osascript`; Linux: `notify-send`. Nada sai deste computador: sem
+  serviço, sem conta, sem rede.
 
 Não tem motor, nem servidor MCP, nem agentes, nem definições próprias; nunca aprova, assina, faz merge ou push.
 
@@ -177,8 +179,8 @@ Não tem motor, nem servidor MCP, nem agentes, nem definições próprias; nunca
 (PowerShell: `try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }`).
 Uma variável `$env:` do PowerShell dura enquanto a janela estiver aberta: por isso a linha define as duas dentro de um `try` e
 remove-as no `finally`, que corre quando esse `claude` termina — também com Ctrl+C —, e o `claude` seguinte nessa janela é um
-arranque normal. Nunca no `settings.json`: aí, todas as sessões ficariam horas à espera num limite, sem aviso. Sem watchdog, o auto-continue do
-Claude Code envia uma mensagem — e qualquer mensagem termina a execução.
+arranque normal. Nunca no `settings.json`: aí, todas as sessões ficariam horas à espera num limite, sem aviso. Sem watchdog, o
+auto-continue do Claude Code envia uma mensagem — e qualquer mensagem termina a execução.
 
 **O que cada checkpoint perde:** com `all` e `run`, o agente escreve o resumo do checkpoint e continua; o que verias nesse
 ponto, vês depois, no relatório. Todos os gates continuam a valer; merge, push e assinatura continuam teus. A lista completa está
@@ -192,9 +194,9 @@ dev-spec decida mais de 12 s depois do fim do turno toca na notificação seguin
 terminal o `idle_prompt` está documentado mas não foi medido aqui, tal como o OSC 9 no Windows Terminal, as notificações no macOS
 e no Linux, e uma sessão em segundo plano (`claude --bg`). Um `claude -p` mata os hooks em segundo plano que ainda correm quando
 termina (documentação do Claude Code): um `-p` que sai no fim da execução pode nunca tocar. Um terminal fechado termina a
-execução. Os limites da própria execução (um
-processo novo do Claude Code que o agente abra parece escrito por ti; um ficheiro de concessão escrito pelo agente atravessa
-checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação dele.
+execução. Os limites da própria execução (um processo novo do Claude Code que o agente abra parece escrito por ti; um ficheiro de
+concessão escrito pelo agente atravessa checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação
+dele.
 
 **Desinstalar:** `/plugin uninstall dev-master-operator@dev-master-operator-marketplace` e
 `/plugin marketplace remove dev-master-operator-marketplace`. Não deixa nada: não muda definições nem escreve ficheiros.
