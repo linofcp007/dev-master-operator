@@ -60,6 +60,14 @@ H.main(() => {
     eq(r.calls, [[T.TITLE, T.WAITING.pt]], "the waiting toast in the machine's language (pt-PT → PT)");
   }
   {
+    // every type hooks.json's matcher names — quota_auto_resume_stale included (a run stopped at a usage limit, Claude Code waiting
+    // for Enter): with the grant on → the waiting toast; with no grant → silent
+    const types = JSON.parse(fs.readFileSync(path.join(H.ROOT, "hooks", "hooks.json"), "utf8")).hooks.Notification[0].matcher.split("|");
+    const seen = types.map((t) => [t, row((d) => H.writeGrant(d, SID), { raw: H.payload(SID, { notification_type: t }) }).calls, row(null, { raw: H.payload(SID, { notification_type: t }) }).calls]);
+    eq(seen, types.map((t) => [t, [[T.TITLE, T.WAITING.en]], []]),
+      `every type of the Notification matcher (${types.join(", ")}) with the grant on → the waiting toast; with no grant → silent`);
+  }
+  {
     const r = row((d) => { H.writeNotice(d, SID, "ended: done"); H.writeGrant(d, SID); });
     eq(r.calls, [[T.TITLE, "ended: done"]], "both files → the end notice rings, once (never the waiting toast beside it)");
   }

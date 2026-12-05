@@ -85,10 +85,11 @@ H.main(() => {
     flat(pt).includes("escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste.") &&
     count(readme, "--autopilot run away") === 3,
     "README (EN intro, EN Use step 2, PT intro — each whole, and no other site): the line to type is the plan's — `/executeTask --autopilot run`, or `… run away` only with dev-spec's approval guard at ask or deny (refused at off)");
-  // how a run ends — dev-spec-driven's rule, with its verify-only exception in dev-spec-driven's own words (EN and PT), each whole
+  // how a run ends — dev-spec-driven's rule, with its verify-only exception in dev-spec-driven's own words (EN and PT), each whole:
+  // the exception keys on the feature's END (`done`), never on its tasks being verified
   ok(flat(en).includes("The run ends at the end of the queue, after two features in a row with no task ticked (a feature that only re-verifies ticked tasks and ends done does not count), when a feature pauses for you while one of its agents is still running, or at **any** message you type.") &&
-    flat(pt).includes("das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta a verificar tarefas já marcadas e termina com todas verificadas não conta). O operador"),
-    "README (EN Use step 3, PT intro): two features in a row with no task ticked end the run — a feature that only re-verifies ticked tasks and ends done does not count (dev-spec-driven's words)");
+    flat(pt).includes("das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta a verificar tarefas já marcadas e termina como done não conta). O operador"),
+    "README (EN Use step 3, PT intro): two features in a row with no task ticked end the run — a feature that only re-verifies ticked tasks and ends done does not count (dev-spec-driven's words: the end, done)");
   // the PowerShell watchdog line is per launch: `$env:` lasts as long as the window, so both variables are set in a try and removed,
   // both, in its finally (which runs after Ctrl+C too) — dev-spec-driven's `run plan` prints the same line
   const PS = "try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }";
@@ -124,13 +125,21 @@ H.main(() => {
   ok(flat(en).includes("- **A one-shot `claude -p`** kills any background hook still running at its teardown (Claude Code's documentation): a `-p` session that exits when the run ends may never ring. **A background session** (`claude --bg`):") &&
     flat(pt).includes("e uma sessão em segundo plano (`claude --bg`). Um `claude -p` mata os hooks em segundo plano que ainda correm quando termina (documentação do Claude Code): um `-p` que sai no fim da execução pode nunca tocar. Um terminal fechado termina a execução."),
     "README (EN + PT): a one-shot `claude -p` kills any background hook still running at its teardown (documented) — a -p session that exits when the run ends may never ring");
-  // the Notification matcher stated as a choice (never as Claude Code's own complete list) — the maintainer notes, the CHANGELOG and
-  // the hook's header, the clause whole
-  const CHOICE = "a choice: Claude Code's waits for the user, minus `quota_auto_resume_stale` (cut: the run has ended by then — dev-spec's end notice and the Stop bell carry that end)";
+  // the Notification matcher is every documented wait, quota_auto_resume_stale included, and quota_auto_resume_disabled (the
+  // usage-limit wait ending without a resume) — the maintainer notes, the CHANGELOG and the hook's header say so, the clause whole,
+  // and each names hooks.json's matcher as it is (its types, in its order, no other)
+  const WAITS = "every documented wait: the types Claude Code's hooks documentation names for its waits for the user, `quota_auto_resume_stale` included, and `quota_auto_resume_disabled` — Claude Code's usage-limit wait ending without a resume; with the grant still on, both ring \"waiting\": the run stopped at a usage limit";
   const header = (/\/\*\*([\s\S]*?)\*\//.exec(read("hooks", "notify-hook.js")) || [])[1] || "";
-  eq([["CLAUDE.md", read("CLAUDE.md")], ["CHANGELOG.md", read("CHANGELOG.md")], ["hooks/notify-hook.js (header)", header.replace(/\n\s*\*\s?/g, " ")]]
-    .filter(([, t]) => !flat(t).includes(CHOICE)).map(([f]) => f), [],
-    "the Notification matcher is stated as a choice — Claude Code's waits for the user minus quota_auto_resume_stale, with the cut's reason (CLAUDE.md, CHANGELOG, the hook's header)");
+  const matcher = JSON.parse(read("hooks", "hooks.json")).hooks.Notification[0].matcher;
+  const spaced = matcher.split("|").join(" | ");
+  // each list read between its delimiters (" (10 s)", the backticks, " ("): a type added or left out fails
+  eq([["CLAUDE.md", read("CLAUDE.md"), "Notification " + matcher + " (10 s)"], ["CHANGELOG.md", read("CHANGELOG.md"), "`" + spaced + "`"],
+    ["hooks/notify-hook.js (header)", header.replace(/\n\s*\*\s?/g, " "), "hook on " + spaced + " ("]]
+    .filter(([, t, list]) => !flat(t).includes(WAITS) || !flat(t).includes(list)).map(([f]) => f), [],
+    "the Notification matcher is every documented wait, quota_auto_resume_stale included, and quota_auto_resume_disabled — with the grant on both ring \"waiting\" (CLAUDE.md, CHANGELOG, the hook's header: the clause whole, and hooks.json's matcher as it is)");
+  // the README's waits for you: the sentence whole, the usage limit's two waits included
+  ok(flat(en).includes("- **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you (a permission prompt, an MCP form or a link an MCP server asks you to open, a background session's question, a usage limit that reset while the computer slept — the run stopped at the limit and Claude Code waits for your Enter —, Claude Code giving up its wait for a usage limit to reset, or about a minute of idle in a terminal):"),
+    "README: the waits that ring \"waiting\" with the run on — the usage limit that reset while the computer slept, and Claude Code giving up its wait for a usage limit to reset, included (the sentence whole)");
   // the README's numbers are the code's: the Stop's wait (POLL_MS × POLL_MAX) and the cold path's file checks (counted here)
   const NH = require(H.HOOK);
   const capS = (NH.POLL_MS * NH.POLL_MAX) / 1000;

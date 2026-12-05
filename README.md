@@ -95,7 +95,9 @@ The full list is dev-spec-driven's:
   goes on, the hook waits for its answer — a look every quarter of a second, 12 s at most: the end notice → shown; the run going
   on → nothing.
 - **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you (a permission prompt, an MCP
-  form or a link an MCP server asks you to open, a background session's question, or about a minute of idle in a terminal):
+  form or a link an MCP server asks you to open, a background session's question, a usage limit that reset while the computer
+  slept — the run stopped at the limit and Claude Code waits for your Enter —, Claude Code giving up its wait for a usage limit to
+  reset, or about a minute of idle in a terminal):
   "The dev-spec autopilot is on in this Claude Code session, and Claude Code is waiting for you." — in your system's language
   (English, Portuguese, Spanish). The same moments also show an end notice the Stop hook did not reach in time.
 - **What it relies on.** Two files dev-spec-driven keeps per session in the OS temp folder: the autopilot's grant (while it is on)
@@ -162,7 +164,7 @@ O dev-master-operator é uma porta de entrada e uma campainha para a execução 
 roadmap de um projeto sem ninguém a ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o
 guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez,
 das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
-a verificar tarefas já marcadas e termina com todas verificadas não conta). O operador acrescenta só duas coisas:
+a verificar tarefas já marcadas e termina como done não conta). O operador acrescenta só duas coisas:
 
 - **`/operate`** — mostra o relatório da última execução e o plano da próxima, ambos impressos pela própria CLI do
   dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Essa linha és tu que a escreves: o
