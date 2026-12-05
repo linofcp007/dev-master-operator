@@ -4,9 +4,10 @@
 /**
  * dev-master-operator — the bell (zero-dependency: Node core only). Wired from hooks/hooks.json twice: as Claude Code's Notification
  * hook on idle_prompt | permission_prompt | elicitation_dialog | elicitation_url_dialog | agent_needs_input | quota_auto_resume_stale
- * (every documented wait: the types Claude Code's hooks documentation names for its waits for the user, `quota_auto_resume_stale`
- * included — with the grant still on, it rings "waiting": the run stopped at a usage limit and waits), and as an ASYNC Stop hook
- * (a turn ended — the hook runs in the background, never delays the turn). Any other event: silent. It reads two files
+ * | quota_auto_resume_disabled (every documented wait: the types Claude Code's hooks documentation names for its waits for the user,
+ * `quota_auto_resume_stale` included, and `quota_auto_resume_disabled` — Claude Code's usage-limit wait ending without a resume;
+ * with the grant still on, both ring "waiting": the run stopped at a usage limit), and as an ASYNC Stop hook (a turn ended — the
+ * hook runs in the background, never delays the turn). Any other event: silent. It reads two files
  * dev-spec-driven keeps for the payload's session in the OS temp folder — their NAMES only are shared (dev-spec-driven's
  * hooks/hook-utils.js sessionFlagFile: dev-spec-<kind>-<sha1(session id), 16 hex>.flag; tests/02-names.js pins both with a fixed
  * session id, as dev-spec-driven's own tests do). The grant's look comes first, then the notice's (an end between the two is seen);

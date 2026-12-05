@@ -96,7 +96,8 @@ The full list is dev-spec-driven's:
   on → nothing.
 - **While a run waits for you.** An autopilot on in the session and Claude Code waiting for you (a permission prompt, an MCP
   form or a link an MCP server asks you to open, a background session's question, a usage limit that reset while the computer
-  slept — the run stopped at the limit and Claude Code waits for your Enter —, or about a minute of idle in a terminal):
+  slept — the run stopped at the limit and Claude Code waits for your Enter —, Claude Code giving up its wait for a usage limit to
+  reset, or about a minute of idle in a terminal):
   "The dev-spec autopilot is on in this Claude Code session, and Claude Code is waiting for you." — in your system's language
   (English, Portuguese, Spanish). The same moments also show an end notice the Stop hook did not reach in time.
 - **What it relies on.** Two files dev-spec-driven keeps per session in the OS temp folder: the autopilot's grant (while it is on)

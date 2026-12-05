@@ -13,9 +13,10 @@ No engine, no MCP server, no agents: the run, its record and the agents that do 
 - **The bell** — `hooks/notify-hook.js`, on two hooks.json entries: an ASYNC Stop entry (exec form; it runs in the background and
   never delays a turn — Claude Code does not enforce an async hook's timeout, so the hook bounds itself: its 12 s wait, the
   notifier's 8 s, a 2 s safety net) and a Notification entry (`idle_prompt | permission_prompt | elicitation_dialog |
-  elicitation_url_dialog | agent_needs_input | quota_auto_resume_stale` — every documented wait: the types Claude Code's hooks
-  documentation names for its waits for the user, `quota_auto_resume_stale` included — with the grant still on, it rings
-  "waiting": the run stopped at a usage limit and waits; exec form, 10 s); any other event is silent. For the payload's session,
+  elicitation_url_dialog | agent_needs_input | quota_auto_resume_stale | quota_auto_resume_disabled` — every documented wait: the
+  types Claude Code's hooks documentation names for its waits for the user, `quota_auto_resume_stale` included, and
+  `quota_auto_resume_disabled` — Claude Code's usage-limit wait ending without a resume; with the grant still on, both ring
+  "waiting": the run stopped at a usage limit; exec form, 10 s); any other event is silent. For the payload's session,
   dev-spec-driven's end notice (`dev-spec-autopilot-end-<h>.flag` in the OS temp folder, ≤ 1 KB, the text only) is shown as a
   desktop notification and deleted — claimed by a rename, so two hooks at once show it once; read through the opened file's own
   fstat (a regular file of this account's, never a link, a FIFO never waited on). On either event the grant's look comes first,
