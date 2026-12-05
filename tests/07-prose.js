@@ -8,6 +8,8 @@ const H = require("./harness.js");
 const { ok, eq } = H;
 
 const read = (...p) => fs.readFileSync(path.join(H.ROOT, ...p), "utf8").replace(/\r\n/g, "\n");
+// a text with every run of white space one space (a sentence pinned whole reads the same however it is wrapped)
+const flat = (t) => t.replace(/\s+/g, " ");
 
 // ---- the owner's rule: no user-facing text steers toward PRs or CI (CHANGELOG.md exempt: it is history) ---------------------------
 // The reader is dev-spec-driven's (mcp/tests/17-docs.js, the same owner's rule): negations are dropped before matching — `no` is
@@ -62,9 +64,12 @@ H.main(() => {
   ok(body.indexOf("dev-spec run report") !== -1 && body.indexOf("dev-spec run report") < body.indexOf("dev-spec run plan"), "/operate runs dev-spec's own `run report`, then `run plan`");
   ok(/runnable CLI line dev-spec-driven's\s+MCP server names/.test(body) && /bare\s+`dev-spec` only when it is on PATH/.test(body), "…through the runnable CLI line dev-spec-driven's MCP server names (dev-spec on PATH only when it is)");
   ok(/exactly as printed/.test(body), "…and shows both outputs exactly as printed");
-  // the model-facing text names no way to start one (no Claude Code command line): a prohibition listing them would point at them
-  ok(/Never start a run in any way: only the user starts one, by typing that line/.test(body) && !/\bclaude\s+--?[a-z]/i.test(body),
-    "/operate never starts a run, in any way — only the user does, by typing the line — and names no Claude Code command line");
+  // the model-facing text names no way to start one: a prohibition listing them would point at them. The bullet pinned WHOLE, between
+  // its neighbours (any word added fails), and no `claude` command form anywhere in it — a code span naming claude, or claude (any
+  // extension) followed by a flag
+  ok(flat(body).includes("and stop. - The plan names the line that starts a run. Never start a run in any way: only the user starts one, by typing that line. If they ask you to, say so. - This message ended") &&
+    !/`[^`\n]*\bclaude\b[^`\n]*`/i.test(body) && !/\bclaude(?:\.[a-z0-9]+)?\s+-{1,2}[a-z]/i.test(body),
+    "/operate never starts a run, in any way — only the user does, by typing the line (the bullet whole) — and holds no `claude` command form");
   ok(/This message ended any autopilot run that was on in this session — any message the user types ends one/.test(body),
     "/operate says its own message ended any run on in the session (any message the user types ends one)");
   ok(/dev-spec-driven\s+1\.47\.0 or later/.test(body), "/operate names the dev-spec-driven it needs (1.47.0 or later) when `run` is missing");
@@ -73,14 +78,20 @@ H.main(() => {
   // ---- the README's promises ---------------------------------------------------------------------------------------------------
   const en = ptAt === -1 ? readme : readme.slice(0, ptAt);
   const pt = ptAt === -1 ? "" : readme.slice(ptAt);
-  ok(en.includes("the one the plan prints: `/executeTask --autopilot run`, or `/executeTask --autopilot run away`") &&
-    /`\/executeTask --autopilot run away`[^.]*approval guard is at ask or\s+deny — at off, the guard's default, dev-spec-driven refuses `away`/.test(en) &&
-    /`\/executeTask --autopilot run` \([^)]*`\/executeTask --autopilot run away` quando o\s+guarda de aprovações dele está em ask ou deny — em off/.test(pt),
-    "README (EN + PT): the line to type is the plan's — `/executeTask --autopilot run`, or `… run away` only with dev-spec's approval guard at ask or deny (refused at off)");
+  // the line to type, at its three sites, each sentence whole — and `run away` named nowhere else
+  const count = (t, s) => t.split(s).length - 1;
+  ok(flat(en).includes("dev-spec-driven 1.47.0 can run a project's roadmap unattended: you type `/executeTask --autopilot run` — or `/executeTask --autopilot run away` when its approval guard is at ask or deny — and it works through the features whose tasks you approved, one at a time, while you are away.") &&
+    flat(en).includes("2. **Type the line yourself** — the one the plan prints: `/executeTask --autopilot run`, or `/executeTask --autopilot run away` (Claude's questions refused: it takes the reversible path and records it) when dev-spec-driven's approval guard is at ask or deny — at off, the guard's default, dev-spec-driven refuses `away`.") &&
+    flat(pt).includes("escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste.") &&
+    count(readme, "--autopilot run away") === 3,
+    "README (EN intro, EN Use step 2, PT intro — each whole, and no other site): the line to type is the plan's — `/executeTask --autopilot run`, or `… run away` only with dev-spec's approval guard at ask or deny (refused at off)");
+  // how a run ends — dev-spec-driven's rule, with its verify-only exception in dev-spec-driven's own words (EN and PT), each whole
+  ok(flat(en).includes("The run ends at the end of the queue, after two features in a row with no task ticked (a feature that only re-verifies ticked tasks and ends done does not count), when a feature pauses for you while one of its agents is still running, or at **any** message you type.") &&
+    flat(pt).includes("das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta a verificar tarefas já marcadas e termina com todas verificadas não conta). O operador"),
+    "README (EN Use step 3, PT intro): two features in a row with no task ticked end the run — a feature that only re-verifies ticked tasks and ends done does not count (dev-spec-driven's words)");
   // the PowerShell watchdog line is per launch: `$env:` lasts as long as the window, so both variables are set in a try and removed,
   // both, in its finally (which runs after Ctrl+C too) — dev-spec-driven's `run plan` prints the same line
   const PS = "try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }";
-  const count = (t, s) => t.split(s).length - 1;
   ok(count(en, PS) === 1 && count(pt, PS) === 1 && count(readme, "$env:CLAUDE_CODE_RETRY_WATCHDOG='1'") === 2 &&
     en.includes("CLAUDE_CODE_RETRY_WATCHDOG=1 CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS=21600000 claude"),
     "README (EN + PT): the per-launch watchdog line — PowerShell's sets both variables in a try and removes both in its finally (no bare `$env:` line left); POSIX's per process; a 6 h cap");
@@ -92,12 +103,11 @@ H.main(() => {
   ok(!/"env"\s*:/.test(readme), "README: never a settings.json `env` snippet (a user-wide watchdog makes every session wait silently at a limit)");
   ok(en.includes("https://github.com/linofcp007/dev-spec-driven/blob/main/skills/dev-spec-driven/references/subagent-execution.md"), "README: what each checkpoint loses — a link to dev-spec-driven's own text");
   ok(/^## Stated limits$/m.test(en) && /idle_prompt/.test(en) && /VS Code/.test(en) && /Windows Terminal/.test(en) && /unmeasured/i.test(en), "README: the stated limits — the VS Code / terminal notification and OSC 9 cases unmeasured");
-  // a prompt a command Claude runs posts into its own session reads as typed (dev-spec states it) — stated with no recipe: the README
-  // names no socket (nor the command or tool that would post it)
-  ok(/A prompt that a command Claude runs posts into its own session reads as typed to\s+dev-spec-driven and can start a run/.test(en.slice(en.indexOf("## Stated limits"))) &&
-    /Uma mensagem que um comando corrido pelo Claude envie para a própria sessão chega ao dev-spec-driven como escrita por ti\s+e pode iniciar uma execução/.test(pt) &&
-    !/socket/i.test(readme),
-    "README (EN + PT): stated — a prompt a command Claude runs posts into its own session reads as typed and can start a run; no recipe (no socket named)");
+  // a prompt a command Claude runs posts into its own session reads as typed (dev-spec states it) — stated with no recipe: the limit
+  // pinned WHOLE between its neighbours, EN and PT, so it names no socket, pipe, channel, command or tool (any word added fails)
+  ok(flat(en).includes("there is no notification. - **A prompt from Claude's own command.** A prompt that a command Claude runs posts into its own session reads as typed to dev-spec-driven and can start a run (dev-spec-driven states it; the same reach as a grant file written by hand). - **The run's own limits**") &&
+    flat(pt).includes("Um terminal fechado termina a execução. Uma mensagem que um comando corrido pelo Claude envie para a própria sessão chega ao dev-spec-driven como escrita por ti e pode iniciar uma execução (o dev-spec-driven declara-o; o mesmo alcance de um ficheiro de concessão escrito à mão). Os limites da própria execução"),
+    "README (EN + PT): stated — a prompt a command Claude runs posts into its own session reads as typed and can start a run; no recipe (the limit whole: no socket, pipe or channel named)");
   ok(/^## Uninstall$/m.test(en) && en.includes("/plugin uninstall dev-master-operator@dev-master-operator-marketplace"), "README: how to uninstall");
   ok(en.includes("**Nothing leaves this machine** — no service, no account, no network"),"README: nothing leaves the machine — no service, no account, no network");
   ok(en.includes("dev-spec-driven writes the end notice **before** it removes the grant, rewrites the\n  grant when the run goes on, and removes the session's end notice whenever you type in that session") &&
@@ -110,9 +120,17 @@ H.main(() => {
   ok(!/in the feature's language/.test(en) && /in the project's language for a run \(the feature's\s+for one feature\)/.test(en) && /na língua do projeto numa execução e na da feature numa só feature/.test(pt),
     "README (EN + PT): the end notice is in the project's language for a run, the feature's for one feature");
   // Claude Code's documented `-p` teardown: it kills an async hook still running
-  ok(/A one-shot `claude -p`\*\* kills any background hook still running at its teardown \(Claude Code's documentation\)/.test(en) &&
-    /Um `claude -p` mata os hooks em segundo plano que ainda correm quando\s+termina \(documentação do Claude Code\)/.test(pt),
-    "README (EN + PT): a one-shot `claude -p` kills any background hook still running at its teardown (documented) — it may never ring");
+  // — and its consequence: the sentences whole, EN and PT
+  ok(flat(en).includes("- **A one-shot `claude -p`** kills any background hook still running at its teardown (Claude Code's documentation): a `-p` session that exits when the run ends may never ring. **A background session** (`claude --bg`):") &&
+    flat(pt).includes("e uma sessão em segundo plano (`claude --bg`). Um `claude -p` mata os hooks em segundo plano que ainda correm quando termina (documentação do Claude Code): um `-p` que sai no fim da execução pode nunca tocar. Um terminal fechado termina a execução."),
+    "README (EN + PT): a one-shot `claude -p` kills any background hook still running at its teardown (documented) — a -p session that exits when the run ends may never ring");
+  // the Notification matcher stated as a choice (never as Claude Code's own complete list) — the maintainer notes, the CHANGELOG and
+  // the hook's header, the clause whole
+  const CHOICE = "a choice: Claude Code's waits for the user, minus `quota_auto_resume_stale` (cut: the run has ended by then — dev-spec's end notice and the Stop bell carry that end)";
+  const header = (/\/\*\*([\s\S]*?)\*\//.exec(read("hooks", "notify-hook.js")) || [])[1] || "";
+  eq([["CLAUDE.md", read("CLAUDE.md")], ["CHANGELOG.md", read("CHANGELOG.md")], ["hooks/notify-hook.js (header)", header.replace(/\n\s*\*\s?/g, " ")]]
+    .filter(([, t]) => !flat(t).includes(CHOICE)).map(([f]) => f), [],
+    "the Notification matcher is stated as a choice — Claude Code's waits for the user minus quota_auto_resume_stale, with the cut's reason (CLAUDE.md, CHANGELOG, the hook's header)");
   // the README's numbers are the code's: the Stop's wait (POLL_MS × POLL_MAX) and the cold path's file checks (counted here)
   const NH = require(H.HOOK);
   const capS = (NH.POLL_MS * NH.POLL_MAX) / 1000;

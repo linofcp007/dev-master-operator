@@ -40,8 +40,9 @@ On Claude Code 2.1.275 or later, one step: `/plugin install dev-master-operator 
    deny — at off, the guard's default, dev-spec-driven refuses `away`. It is dev-spec-driven's own command; `/operate` never types
    it, never schedules it and never starts a Claude Code process with it. A feature named `run` or `all` is typed before the flag.
 3. **Walk away.** dev-spec-driven takes the queue one feature at a time (subagent execution: an implementer and a reviewer per
-   task). The run ends at the end of the queue, after two features in a row with no task ticked, when a feature pauses for you
-   while one of its agents is still running, or at **any** message you type.
+   task). The run ends at the end of the queue, after two features in a row with no task ticked (a feature that only re-verifies
+   ticked tasks and ends done does not count), when a feature pauses for you while one of its agents is still running, or at
+   **any** message you type.
 4. **Back:** `/operate` again. Typing it ends a run that is still going (any message does); the report shows where it stopped.
 
 ## Waking after a usage limit — the per-launch watchdog line
@@ -160,7 +161,8 @@ O dev-master-operator é uma porta de entrada e uma campainha para a execução 
 [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code. O dev-spec-driven 1.47.0 consegue percorrer o
 roadmap de um projeto sem ninguém a ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o
 guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez,
-das features cujas tarefas aprovaste. O operador acrescenta só duas coisas:
+das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
+a verificar tarefas já marcadas e termina com todas verificadas não conta). O operador acrescenta só duas coisas:
 
 - **`/operate`** — mostra o relatório da última execução e o plano da próxima, ambos impressos pela própria CLI do
   dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Essa linha és tu que a escreves: o
