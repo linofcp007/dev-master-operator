@@ -2,8 +2,9 @@
 "use strict";
 
 /**
- * dev-master-operator — the bell (zero-dependency: Node core only). Wired from hooks/hooks.json as Claude Code's Notification hook on
- * idle_prompt | permission_prompt | elicitation_dialog | agent_needs_input: Claude Code waits for the user. It reads two files
+ * dev-master-operator — the bell (zero-dependency: Node core only). Wired from hooks/hooks.json twice: as Claude Code's Notification
+ * hook on idle_prompt | permission_prompt | elicitation_dialog | agent_needs_input (Claude Code waits for the user), and as an ASYNC
+ * Stop hook (a turn ended — the hook runs in the background, never delays the turn). Any other event: silent. It reads two files
  * dev-spec-driven keeps for the payload's session in the OS temp folder — their NAMES only are shared (dev-spec-driven's
  * hooks/hook-utils.js sessionFlagFile: dev-spec-<kind>-<sha1(session id), 16 hex>.flag; tests/02-names.js pins both with a fixed
  * session id, as dev-spec-driven's own tests do):
@@ -14,16 +15,22 @@
  *      platform has it: a link is never followed), then removed → a toast: title "dev-spec", body dev-spec's text as written (the
  *      feature's language).
  *   2. else `autopilot` — the grant: when it EXISTS (a regular file of this account's — its content is dev-spec's and never read),
- *      an autopilot is on in this session and Claude Code waits for the user → the "waiting" toast (lib/text.js, the machine's
- *      language).
+ *      an autopilot is on in this session.
+ *      - Notification: Claude Code waits for the user → the "waiting" toast (lib/text.js, the machine's language).
+ *      - Stop: dev-spec's own Stop hook, running at the same time, is deciding whether the autopilot goes on or ends. The contract
+ *        relied on: dev-spec writes the end notice BEFORE it removes the grant, and rewrites the grant when the run goes on. So the
+ *        hook waits — every POLL_MS, at most POLL_MAX times — for: the notice (→ claimed, its toast); the grant gone (→ one last
+ *        look for the notice, then done); the grant rewritten (another ino / mtimeMs / size than at the start: the run goes on →
+ *        done, silent). Existence and lstat metadata only — the grant's content is never read. At the cap: done, silent.
  *   3. else nothing.
  * Keyed by the payload's session by construction: another session's files are never named, so a run that ended (or a session that
  * closed mid-run) in one session never rings in another.
  *
- * It never answers: no output on any path (a Notification hook cannot block, and this one has nothing to say to Claude Code). It is
- * silent on any trouble — a payload that doesn't parse, no session id, a file it can't read, a notifier that fails or is missing, an
- * exception. Cost when no autopilot ran in the session (every other session of a user-wide plugin): one node start, one sha1 per
- * name, TWO lstats in the OS temp folder, no other module loaded (tests/05-process.js counts them).
+ * It never answers: no output on any path (a Notification hook cannot block, an async Stop hook's output is never read, and this one
+ * has nothing to say to Claude Code). It is silent on any trouble — a payload that doesn't parse, no session id, a file it can't
+ * read, a notifier that fails or is missing, an exception. Cost when no autopilot ran in the session (every other session): one node
+ * start per notification and per turn end, one sha1 per name, TWO lstats in the OS temp folder, no other module loaded, no wait
+ * (tests/01-hook.js and tests/05-process.js count them).
  */
 
 const fs = require("fs");
@@ -33,6 +40,12 @@ const crypto = require("crypto");
 
 const NOTICE_MAX = 1024; // bytes of dev-spec's end notice — its contract: the text only, at most 1 KB
 const SAFETY_NET_MS = 2000; // a stdin that never ends: decide on what came, then exit
+// The Stop's wait for the end notice: one look every POLL_MS, at most POLL_MAX looks (12 s — past dev-spec's own Stop hook's 10 s
+// timeout, so its outcome is seen; under the Stop entry's 30 s with the toast's own 8 s).
+const POLL_MS = 250;
+const POLL_MAX = 48;
+// A synchronous sleep (the hook has nothing else to do): Atomics.wait on a private buffer — no CPU, no timer.
+const sleepSync = (ms) => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 
 // dev-spec's per-session file: dev-spec-<kind>-<sha1(session id), 16 hex>.flag in `tmp` (the session id hashed as given).
 function flagFile(kind, sessionId, tmp) {
@@ -69,25 +82,45 @@ function takeNotice(file, F, uid) {
   }
 }
 
-// Is an autopilot on in the session? — its grant file exists as a regular file of this account's. ONE lstat.
-function grantOn(file, F, uid) {
-  try { return ownRegular(F.lstatSync(file), uid); } catch { return false; }
+// Is an autopilot on in the session? — its grant file's lstat when it is a regular file of this account's, else null. ONE lstat.
+function grantStat(file, F, uid) {
+  try { const st = F.lstatSync(file); return ownRegular(st, uid) ? st : null; } catch { return null; }
 }
+// The same grant file as at the start? (dev-spec rewrites it when the run goes on: another ino, mtimeMs or size)
+const sameGrant = (a, b) => a.ino === b.ino && a.mtimeMs === b.mtimeMs && a.size === b.size;
 
-// A Notification payload (its raw text) → always null: the hook never answers. Its one effect is a toast, through io.toast (default:
-// lib/toast.js — loaded only when a toast is due). io (the tests'): { fs, tmpdir, uid, locale, toast }.
+// A Notification or Stop payload (its raw text) → always null: the hook never answers. Its one effect is a toast, through io.toast
+// (default: lib/toast.js — loaded only when a toast is due). io (the tests'): { fs, tmpdir, uid, locale, toast, sleep }.
 function decide(raw, io = {}) {
   let p;
   try { p = JSON.parse(raw || "{}"); } catch { return null; }
   const sid = sessionOf(p);
-  if (!sid) return null;
+  const event = sid ? p.hook_event_name : null;
+  if (event !== "Notification" && event !== "Stop") return null;
   const F = io.fs || fs;
   const tmp = io.tmpdir || os.tmpdir();
   const uid = "uid" in io ? io.uid : typeof process.getuid === "function" ? process.getuid() : null;
   const show = (body) => (io.toast || require(path.join(__dirname, "..", "lib", "toast.js")).toast)(require(path.join(__dirname, "..", "lib", "text.js")).TITLE, body);
-  const notice = takeNotice(flagFile("autopilot-end", sid, tmp), F, uid);
+  const end = flagFile("autopilot-end", sid, tmp), grant = flagFile("autopilot", sid, tmp);
+  const notice = takeNotice(end, F, uid);
   if (notice) { show(notice); return null; }
-  if (grantOn(flagFile("autopilot", sid, tmp), F, uid)) show(require(path.join(__dirname, "..", "lib", "text.js")).waiting(io.locale));
+  const start = grantStat(grant, F, uid);
+  if (!start) return null;
+  if (event === "Notification") { show(require(path.join(__dirname, "..", "lib", "text.js")).waiting(io.locale)); return null; }
+  // Stop with the grant on: wait for dev-spec's outcome (the notice, the grant gone, or the grant rewritten), up to the cap
+  const sleep = io.sleep || sleepSync;
+  for (let i = 0; i < POLL_MAX; i++) {
+    sleep(POLL_MS);
+    const n = takeNotice(end, F, uid);
+    if (n) { show(n); return null; }
+    const now = grantStat(grant, F, uid);
+    if (!now) {
+      const last = takeNotice(end, F, uid); // written before the grant's removal: it may have come between the two looks
+      if (last) show(last);
+      return null;
+    }
+    if (!sameGrant(now, start)) return null;
+  }
   return null;
 }
 
@@ -107,5 +140,5 @@ function main(stdin = process.stdin, exit = (code) => process.exit(code)) {
   setTimeout(run, SAFETY_NET_MS).unref();
 }
 
-module.exports = { decide, main, flagFile, takeNotice, grantOn, sessionOf, NOTICE_MAX };
+module.exports = { decide, main, flagFile, takeNotice, grantStat, sessionOf, NOTICE_MAX, POLL_MS, POLL_MAX };
 if (require.main === module) main();

@@ -23,6 +23,20 @@ function row(plant, opts = {}) {
   return { calls: rec.calls, dir, out };
 }
 
+// One Stop decide in a fresh folder: files planted by `plant(dir)`; the wait's sleep is the test's — it records each sleep and runs
+// steps[k](dir) at the k-th one (dev-spec acting while the hook waits); opts.around(name, args, sleeps, rec, dir) runs before each
+// fs call (a lie, a step between two checks). → { calls, dir, sleeps, counts }.
+function stopRow(plant, steps = {}, opts = {}) {
+  const dir = H.tmpDir("stop-");
+  if (plant) plant(dir);
+  const rec = H.recorder();
+  const sleeps = [];
+  const { fs: F, counts } = H.countingFs(opts.around ? (name, args) => opts.around(name, args, sleeps, rec, dir) : undefined);
+  const sleep = (ms) => { sleeps.push(ms); if (steps[sleeps.length]) steps[sleeps.length](dir); };
+  decide(opts.raw !== undefined ? opts.raw : H.payload(SID, { hook_event_name: "Stop", stop_hook_active: false }), { fs: F, tmpdir: dir, toast: rec.toast, locale: "en-US", sleep, ...(opts.io || {}) });
+  return { calls: rec.calls, dir, sleeps, counts };
+}
+
 H.main(() => {
   // ---- what rings -------------------------------------------------------------------------------------------------------------
   {
@@ -195,6 +209,89 @@ H.main(() => {
     const { fs: F, counts } = H.countingFs();
     const r = row(null, { io: { fs: F } });
     eq({ calls: r.calls, counts }, { calls: [], counts: { lstatSync: 2 } }, "no autopilot in the session → exactly two lstats, no other file call, no toast");
+  }
+  // ---- the async Stop: the notice at the start, else wait for dev-spec's outcome while the grant is on --------------------------
+  {
+    const r = stopRow(null);
+    eq({ calls: r.calls, sleeps: r.sleeps.length, counts: r.counts }, { calls: [], sleeps: 0, counts: { lstatSync: 2 } },
+      "Stop, no autopilot in the session → silent at once: exactly two lstats, no wait, no other file call");
+  }
+  {
+    const r = stopRow((d) => { H.writeNotice(d, OTHER, "another session's end"); H.writeGrant(d, OTHER); });
+    ok(r.calls.length === 0 && r.sleeps.length === 0 && H.exists(path.join(r.dir, H.flagName("autopilot-end", OTHER))), "Stop, another session's notice and grant → silent at once, untouched");
+  }
+  {
+    const r = stopRow((d) => { H.writeNotice(d, SID, "ended at the start"); H.writeGrant(d, SID); });
+    eq({ calls: r.calls, sleeps: r.sleeps.length, left: H.filesLike(r.dir, "dev-spec-") }, { calls: [[T.TITLE, "ended at the start"]], sleeps: 0, left: [H.flagName("autopilot", SID)] },
+      "Stop, the notice there at its start → its toast at once, no wait (the grant is dev-spec's to remove)");
+  }
+  {
+    const r = stopRow((d) => H.writeGrant(d, SID), { 2: (d) => H.writeNotice(d, SID, "ended while waiting") });
+    eq({ calls: r.calls, sleeps: r.sleeps.length }, { calls: [[T.TITLE, "ended while waiting"]], sleeps: 2 },
+      "Stop, the grant on, the notice written during the wait (the grant not yet removed) → its toast at the next look, then done");
+  }
+  {
+    const r = stopRow((d) => H.writeGrant(d, SID), { 3: (d) => { H.writeNotice(d, SID, "ended, grant removed"); fs.unlinkSync(path.join(d, H.flagName("autopilot", SID))); } });
+    eq({ calls: r.calls, sleeps: r.sleeps.length, left: H.filesLike(r.dir, "dev-spec-") }, { calls: [[T.TITLE, "ended, grant removed"]], sleeps: 3, left: [] },
+      "Stop, the notice written then the grant removed (dev-spec's order) → one toast, nothing left");
+  }
+  {
+    // the window: the notice and the grant's removal both land between this look's notice check and its grant check
+    let grant, landed = false;
+    const r = stopRow((d) => { grant = H.writeGrant(d, SID); }, {}, {
+      around: (name, args, sleeps) => {
+        if (name === "lstatSync" && args[0] === grant && sleeps.length === 2 && !landed) { landed = true; H.writeNotice(path.dirname(grant), SID, "ended between the looks"); fs.unlinkSync(grant); }
+      },
+    });
+    eq({ landed, calls: r.calls, sleeps: r.sleeps.length }, { landed: true, calls: [[T.TITLE, "ended between the looks"]], sleeps: 2 },
+      "Stop, the notice and the grant's removal between one look's two checks → the last look finds the notice: one toast");
+  }
+  {
+    const r = stopRow((d) => H.writeGrant(d, SID), { 3: (d) => fs.unlinkSync(path.join(d, H.flagName("autopilot", SID))) });
+    eq({ calls: r.calls, sleeps: r.sleeps.length, counts: r.counts }, { calls: [], sleeps: 3, counts: { lstatSync: 2 + 3 * 2 + 1 } },
+      "Stop, the grant removed with no notice → silent, the wait ended at that look (two lstats per look, one last look)");
+  }
+  {
+    const r = stopRow((d) => H.writeGrant(d, SID, "{}"), { 2: (d) => { const g = path.join(d, H.flagName("autopilot", SID)); fs.unlinkSync(g); fs.writeFileSync(g, '{"pushed":true}'); } });
+    eq({ calls: r.calls, sleeps: r.sleeps.length, counts: r.counts }, { calls: [], sleeps: 2, counts: { lstatSync: 2 + 2 * 2 } },
+      "Stop, the grant rewritten (the run goes on) → silent, the wait ended at that look — the grant's content never read");
+  }
+  for (const [what, over] of [["its ino", (st) => ({ ino: st.ino === 1 ? 2 : 1 })], ["its mtimeMs", (st) => ({ mtimeMs: st.mtimeMs + 1000 })], ["its size", (st) => ({ size: st.size + 1 })]]) {
+    let grant;
+    const r = stopRow((d) => { grant = H.writeGrant(d, SID); }, {}, {
+      around: (name, args, sleeps) => (name === "lstatSync" && args[0] === grant && sleeps.length >= 2 ? { value: H.statLike(fs.lstatSync(grant), over(fs.lstatSync(grant))) } : undefined),
+    });
+    eq({ calls: r.calls, sleeps: r.sleeps.length }, { calls: [], sleeps: 2 }, `Stop, the grant's lstat differs in ${what} alone → rewritten: silent, the wait ended at that look`);
+  }
+  {
+    // the cap — a liveness bound (a grant that never changes: dev-spec paused, or its Stop hook never answered), not a cost
+    const r = stopRow((d) => H.writeGrant(d, SID));
+    eq({ calls: r.calls, sleeps: r.sleeps.length, every: [...new Set(r.sleeps)], counts: r.counts }, { calls: [], sleeps: 48, every: [250], counts: { lstatSync: 2 + 48 * 2 } },
+      "Stop, the grant unchanged → silent at the cap: 48 looks 250 ms apart (12 s), two lstats each, no other file call (never the waiting toast)");
+  }
+  {
+    const r = stopRow((d) => H.writeGrant(d, SID), {}, { io: { uid: 4242 } });
+    eq({ calls: r.calls, sleeps: r.sleeps.length }, { calls: [], sleeps: 0 }, "Stop, a grant owned by another account → no grant: silent at once, no wait");
+  }
+  {
+    // a Stop waiting and a Notification at once: the Notification claims the notice inside the Stop's own claim → one toast
+    let entered = false;
+    const r = stopRow((d) => H.writeGrant(d, SID), { 1: (d) => H.writeNotice(d, SID, "ended once"), 2: (d) => fs.unlinkSync(path.join(d, H.flagName("autopilot", SID))) }, {
+      around: (name, args, sleeps, rec, dir) => {
+        if (name === "renameSync" && !entered) { entered = true; decide(H.payload(SID), { tmpdir: dir, toast: rec.toast, locale: "en" }); }
+      },
+    });
+    eq({ entered, calls: r.calls, left: H.filesLike(r.dir, "dev-spec-") }, { entered: true, calls: [[T.TITLE, "ended once"]], left: [] },
+      "a Stop and a Notification racing on one notice → one toast, nothing left");
+  }
+  {
+    // every other event — and a payload naming none — is silent, and touches nothing
+    const events = ["SubagentStop", "UserPromptSubmit", "PreToolUse", "SessionEnd", "notification", undefined];
+    const seen = events.map((ev) => {
+      const r = stopRow((d) => { H.writeNotice(d, SID, "x"); H.writeGrant(d, SID); }, {}, { raw: H.payload(SID, { hook_event_name: ev }) });
+      return { ev: String(ev), calls: r.calls.length, sleeps: r.sleeps.length, counts: r.counts, notice: H.exists(path.join(r.dir, H.flagName("autopilot-end", SID))) };
+    });
+    eq(seen, events.map((ev) => ({ ev: String(ev), calls: 0, sleeps: 0, counts: {}, notice: true })), "any event but Notification and Stop (or none named) → silent, no file call: the notice stays");
   }
   // ---- swaps after the lstat (POSIX: a FIFO, a link) --------------------------------------------------------------------------
   if (!posix) {

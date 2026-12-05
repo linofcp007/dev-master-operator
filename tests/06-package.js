@@ -1,4 +1,4 @@
-// The package: the manifests, hooks.json's one entry, the owner's hard rules (no bin/, no CI, no dependencies, Node core only).
+// The package: the manifests, hooks.json's two entries, the owner's hard rules (no bin/, no CI, no dependencies, Node core only).
 "use strict";
 
 const fs = require("fs");
@@ -37,15 +37,21 @@ H.main(() => {
   // ---- one version everywhere ---------------------------------------------------------------------------------------------------
   const top = (fs.readFileSync(R("CHANGELOG.md"), "utf8").match(/^## \[?(\d+\.\d+\.\d+)\]?/m) || [])[1];
   eq([plugin.version, market.plugins[0].version, pkg.version, top], Array(4).fill(pkg.version), `one version: plugin.json, the marketplace entry, package.json and CHANGELOG.md's first entry (${pkg.version})`);
-  // ---- hooks.json: one Notification entry, exec form ----------------------------------------------------------------------------
-  eq(Object.keys(hooks.hooks), ["Notification"], "hooks.json wires ONE event: Notification");
+  // ---- hooks.json: exactly two entries, both exec form on notify-hook.js ----------------------------------------------------------
+  eq(Object.keys(hooks.hooks), ["Notification", "Stop"], "hooks.json wires exactly two events: Notification and Stop");
   const n = hooks.hooks.Notification;
-  ok(n.length === 1 && n[0].hooks.length === 1, "…one entry, one hook");
+  ok(n.length === 1 && n[0].hooks.length === 1, "Notification: one entry, one hook");
   eq(n[0].matcher.split("|").sort(), ["agent_needs_input", "elicitation_dialog", "idle_prompt", "permission_prompt"], "…on the four types where Claude Code waits for the user (an exact list: letters, _ and | only)");
   ok(/^[A-Za-z0-9_|]+$/.test(n[0].matcher), "…the matcher stays on Claude Code's exact-match path (no regex characters)");
-  const h = n[0].hooks[0];
-  eq({ type: h.type, command: h.command, args: h.args }, { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/hooks/notify-hook.js"] }, "…exec form: command node, the file in args (no shell)");
-  ok(h.timeout === 10 && !("async" in h), "…a 10 s timeout, not async");
+  const EXEC = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/hooks/notify-hook.js"] };
+  eq(n[0].hooks[0], { ...EXEC, timeout: 10 }, "…exec form (command node, the file in args — no shell), a 10 s timeout, not async — nothing else");
+  const s = hooks.hooks.Stop;
+  eq(s, [{ hooks: [{ ...EXEC, async: true, timeout: 30 }] }], "Stop: one entry, no matcher, exec form on the same file, ASYNC (it never delays a turn), a 30 s timeout — nothing else");
+  // the Stop's wait (a liveness bound): past dev-spec's own Stop hook's 10 s timeout, and under the entry's timeout with a toast's
+  const NH = require(H.HOOK), TS = require("../lib/toast.js");
+  const capMs = NH.POLL_MS * NH.POLL_MAX;
+  ok(capMs > 10000 && capMs + TS.TIMEOUT_MS + 2000 <= s[0].hooks[0].timeout * 1000,
+    `the Stop's wait (${NH.POLL_MAX} looks × ${NH.POLL_MS} ms = ${capMs} ms) outlasts dev-spec's 10 s Stop hook and, with a toast's ${TS.TIMEOUT_MS} ms and 2 s to start, fits the entry's ${s[0].hooks[0].timeout} s`);
   // ---- the owner's hard rules --------------------------------------------------------------------------------------------------
   ok(!files.some((f) => /^bin\//.test(f)), "no top-level bin/ (Claude Desktop's marketplace validator refuses a plugin that ships one)");
   ok(!files.some((f) => /^\.github\/(?:workflows\/|dependabot\.ya?ml$)|(?:^|\/)renovate\.json5?$|(?:^|\/)\.renovaterc/.test(f)), "no GitHub Actions workflow, no Dependabot, no Renovate");
