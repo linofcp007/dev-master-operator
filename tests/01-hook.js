@@ -82,13 +82,15 @@ H.main(() => {
     eq(r.calls, [[T.TITLE, T.WAITING.en]], "a blank notice with the grant on → the waiting toast");
   }
   // ---- the notice's own rules: size, type, owner ------------------------------------------------------------------------------
+  // the bound is dev-spec's contract (the text only, at most 1 KB) — written here as a number, never read back from the module
+  eq(NOTICE_MAX, 1024, "the notice's bound is dev-spec's contract: 1024 bytes");
   {
-    const r = row((d) => H.writeNotice(d, SID, "x".repeat(NOTICE_MAX)));
-    eq(r.calls, [[T.TITLE, "x".repeat(NOTICE_MAX)]], `a notice of exactly ${NOTICE_MAX} bytes rings`);
+    const r = row((d) => H.writeNotice(d, SID, "x".repeat(1024)));
+    eq(r.calls, [[T.TITLE, "x".repeat(1024)]], "a notice of exactly 1024 bytes rings");
   }
   {
-    const r = row((d) => H.writeNotice(d, SID, "x".repeat(NOTICE_MAX + 1)));
-    ok(r.calls.length === 0 && H.exists(path.join(r.dir, H.flagName("autopilot-end", SID))), `a notice of ${NOTICE_MAX + 1} bytes → silent, and left in place (never claimed: no dev-spec notice is that long)`);
+    const r = row((d) => H.writeNotice(d, SID, "x".repeat(1025)));
+    ok(r.calls.length === 0 && H.exists(path.join(r.dir, H.flagName("autopilot-end", SID))), "a notice of 1025 bytes → silent, and left in place (never claimed: no dev-spec notice is that long)");
   }
   {
     const r = row((d) => fs.mkdirSync(path.join(d, H.flagName("autopilot-end", SID))));
@@ -119,6 +121,22 @@ H.main(() => {
     });
     ok(r.calls.length === 0, "a notice that grew past the bound after its lstat → silent (the opened file's fstat judges what is read)");
   }
+  {
+    // a file swapped in after the lstat: the lstat told one of this account's, the opened file's own fstat tells another account's
+    let notice;
+    const r = row((d) => { notice = H.writeNotice(d, SID, "swapped in"); }, {
+      io: { uid: 1000, fs: H.countingFs((name, args) => (name === "lstatSync" && args[0] === notice ? { value: H.statLike(fs.lstatSync(notice), { uid: 1000 }) }
+        : name === "fstatSync" ? { value: H.statLike(fs.fstatSync(args[0]), { uid: 4242 }) } : undefined)).fs },
+    });
+    eq(r.calls, [], "a file of another account swapped in after the lstat → silent (the opened file's own fstat judges its owner)");
+  }
+  {
+    // …and one the opened file's fstat calls no regular file (a FIFO's mode), this account's
+    const r = row((d) => H.writeNotice(d, SID, "no regular file"), {
+      io: { fs: H.countingFs((name, args) => (name === "fstatSync" ? { value: H.statLike(fs.fstatSync(args[0]), { mode: 0o010644 }) } : undefined)).fs },
+    });
+    eq(r.calls, [], "…and one the opened file's fstat calls no regular file (a FIFO's mode) → silent (the fstat judges its type too)");
+  }
   // ---- two notifications at once: one toast -----------------------------------------------------------------------------------
   {
     // B runs INSIDE A's first close — after A read the notice, before A removed it: only a claim taken before the read keeps B out
@@ -143,6 +161,20 @@ H.main(() => {
     });
     decide(H.payload(SID), { fs: F, tmpdir: dir, toast: rec.toast, locale: "en" });
     ok(entered && rec.calls.length === 1 && H.filesLike(dir, "dev-spec-").length === 0, `a second notification between the first one's lstat and its claim → one toast (got ${rec.calls.length})`);
+  }
+  {
+    // two notices back to back: a second one written and claimed while the first one's claim waits to be opened — each claim a name
+    // of this process's own, so one claim never lands on (nor removes) another: both are shown
+    const dir = H.tmpDir("race-");
+    H.writeNotice(dir, SID, "first");
+    const rec = H.recorder();
+    let entered = false;
+    const { fs: F } = H.countingFs((name) => {
+      if (name === "openSync" && !entered) { entered = true; H.writeNotice(dir, SID, "second"); decide(H.payload(SID), { tmpdir: dir, toast: rec.toast, locale: "en" }); }
+    });
+    decide(H.payload(SID), { fs: F, tmpdir: dir, toast: rec.toast, locale: "en" });
+    eq({ entered, shown: rec.calls.map((c) => c[1]).sort(), left: H.filesLike(dir, "dev-spec-") }, { entered: true, shown: ["first", "second"], left: [] },
+      "a second notice claimed while the first claim waits to be opened → both shown, nothing left (each claim a name of its own)");
   }
   {
     const dir = H.tmpDir("twice-");

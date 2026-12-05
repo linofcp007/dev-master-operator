@@ -41,6 +41,13 @@ H.main(() => {
     eq(c.args, ["-e", "on run argv", "-e", "display notification (item 2 of argv) with title (item 1 of argv)", "-e", "end run", TITLE, TS.clean(BODY)],
       "darwin: a constant script (on run argv); the title and the body are its arguments, never its source");
   }
+  {
+    // the text a notifier gets is cleaned first, whichever way it travels (win32's environment, darwin's arguments)
+    const w = TS.toastCommand("dev-spec\r\n", "line one\nline two\u0007  end ", { platform: "win32", env: WIN_ENV });
+    const d = TS.toastCommand("dev-spec\r\n", "line one\nline two\u0007  end ", { platform: "darwin", env: {} });
+    eq([w.env[TS.ENV_TITLE], w.env[TS.ENV_BODY], ...d.args.slice(-2)], ["dev-spec", "line one line two end", "dev-spec", "line one line two end"],
+      "the title and the body are cleaned before any notifier gets them (no line break, no control character, one space)");
+  }
   // ---- Linux and the other POSIX systems ---------------------------------------------------------------------------------------
   if (process.platform === "win32") {
     skip("linux: notify-send from an absolute PATH entry, with -- before the text", "no executable bit on Windows files");

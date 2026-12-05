@@ -3,6 +3,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { EventEmitter } = require("events");
 const H = require("./harness.js");
 const { ok, eq } = H;
 
@@ -88,6 +89,16 @@ H.main(async () => {
     const ms = Date.now() - t0;
     ok(code === 0 && out === "" && ms < 9000 && spawns(s.log).length === 1, `a stdin left open → the hook still rings and exits 0 by itself (${ms} ms, code ${code})`);
     try { kid.stdin.destroy(); } catch { /* closed */ }
+  }
+  {
+    // a stdin that fails (a read error on the pipe): exit 0 at once, nothing thrown — main's stdin and exit, in-process
+    const { main } = require("../hooks/notify-hook.js");
+    const stdin = new EventEmitter();
+    stdin.setEncoding = () => stdin;
+    const codes = [];
+    let threw = null;
+    try { main(stdin, (c) => codes.push(c)); stdin.emit("error", new Error("EIO: the pipe failed")); } catch (e) { threw = e.message; }
+    eq({ threw, codes }, { threw: null, codes: [0] }, "a stdin that fails → exit 0 at once, nothing thrown (a Notification hook never fails loud)");
   }
   {
     // hooks/hooks.json's own command line, ${CLAUDE_PLUGIN_ROOT} as Claude Code fills it

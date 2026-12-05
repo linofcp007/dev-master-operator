@@ -8,7 +8,8 @@ const T = require("../lib/text.js");
 H.main(() => {
   eq(T.TITLE, "dev-spec", "the toast's title is the product's name, in every language");
   for (const [tag, lang] of [["en-US", "en"], ["en-GB", "en"], ["pt-PT", "pt"], ["pt", "pt"], ["pt-BR", "pt-BR"], ["pt_BR.UTF-8", "pt-BR"], ["pt_PT.UTF-8", "pt"],
-    ["es-ES", "es"], ["es-419", "es"], ["es_MX", "es"], ["fr-FR", "en"], ["de", "en"], ["C", "en"], ["POSIX", "en"], ["", "en"], ["ptx-ZZ", "en"], ["portuguese", "en"]]) {
+    ["es-ES", "es"], ["es-419", "es"], ["es_MX", "es"], ["fr-FR", "en"], ["de", "en"], ["C", "en"], ["POSIX", "en"], ["", "en"], ["ptx-ZZ", "en"], ["portuguese", "en"],
+    ["PT-br", "pt-BR"], ["ES", "es"]]) {
     eq(T.langOf(tag), lang, `locale ${JSON.stringify(tag)} → ${lang}`);
   }
   const keys = Object.keys(T.WAITING).sort();

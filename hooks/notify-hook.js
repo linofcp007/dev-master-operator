@@ -40,8 +40,8 @@ function flagFile(kind, sessionId, tmp) {
   return path.join(tmp, "dev-spec-" + kind + "-" + h + ".flag");
 }
 
-// The payload's session id — a non-blank string, as dev-spec reads it — or null.
-const sessionOf = (p) => (typeof p.session_id === "string" && p.session_id.trim() ? p.session_id : null);
+// The payload's session id — a non-blank string, as dev-spec reads it — or null (a payload that is JSON null holds none).
+const sessionOf = (p) => (p && typeof p.session_id === "string" && p.session_id.trim() ? p.session_id : null);
 // A file stat that is a regular file of this account's (uid null: a platform with no owner to compare — Windows).
 const ownRegular = (st, uid) => st.isFile() && (uid === null || st.uid === uid);
 
@@ -79,7 +79,6 @@ function grantOn(file, F, uid) {
 function decide(raw, io = {}) {
   let p;
   try { p = JSON.parse(raw || "{}"); } catch { return null; }
-  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
   const sid = sessionOf(p);
   if (!sid) return null;
   const F = io.fs || fs;
@@ -92,23 +91,21 @@ function decide(raw, io = {}) {
   return null;
 }
 
-// As a process (hooks/hooks.json): the payload from stdin, decide run once — at stdin's end, or from the safety net — then exit 0
-// with no output, whatever happened.
-function main() {
-  let input = "", ran = false;
+// As a process (hooks/hooks.json): the payload from stdin, decide run once — at stdin's end, or from the safety net (a stdin that
+// never ends, a terminal) — then exit 0 with no output, whatever happened (exit ends the process: decide never runs twice); a stdin
+// that fails exits 0 at once. stdin / exit: the tests' (default: this process's).
+function main(stdin = process.stdin, exit = (code) => process.exit(code)) {
+  let input = "";
   const run = () => {
-    if (ran) return;
-    ran = true;
     try { decide(input); } catch { /* silent: a Notification hook never blocks and never speaks */ }
-    process.exit(0);
+    exit(0);
   };
-  if (process.stdin.isTTY) return run();
-  process.stdin.setEncoding("utf8");
-  process.stdin.on("data", (c) => { input += c; });
-  process.stdin.on("end", run);
-  process.stdin.on("error", () => process.exit(0));
+  stdin.setEncoding("utf8");
+  stdin.on("data", (c) => { input += c; });
+  stdin.on("end", run);
+  stdin.on("error", () => exit(0));
   setTimeout(run, SAFETY_NET_MS).unref();
 }
 
-module.exports = { decide, flagFile, takeNotice, grantOn, sessionOf, NOTICE_MAX };
+module.exports = { decide, main, flagFile, takeNotice, grantOn, sessionOf, NOTICE_MAX };
 if (require.main === module) main();
