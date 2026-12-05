@@ -85,6 +85,10 @@ H.main(() => {
     flat(pt).includes("escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste.") &&
     count(readme, "--autopilot run away") === 3,
     "README (EN intro, EN Use step 2, PT intro — each whole, and no other site): the line to type is the plan's — `/executeTask --autopilot run`, or `… run away` only with dev-spec's approval guard at ask or deny (refused at off)");
+  // how a run ends — dev-spec-driven's rule, with its verify-only exception in dev-spec-driven's own words (EN and PT), each whole
+  ok(flat(en).includes("The run ends at the end of the queue, after two features in a row with no task ticked (a feature that only re-verifies ticked tasks and ends done does not count), when a feature pauses for you while one of its agents is still running, or at **any** message you type.") &&
+    flat(pt).includes("das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta a verificar tarefas já marcadas e termina com todas verificadas não conta). O operador"),
+    "README (EN Use step 3, PT intro): two features in a row with no task ticked end the run — a feature that only re-verifies ticked tasks and ends done does not count (dev-spec-driven's words)");
   // the PowerShell watchdog line is per launch: `$env:` lasts as long as the window, so both variables are set in a try and removed,
   // both, in its finally (which runs after Ctrl+C too) — dev-spec-driven's `run plan` prints the same line
   const PS = "try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }";
