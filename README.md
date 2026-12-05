@@ -163,7 +163,7 @@ O dev-master-operator é uma porta de entrada e uma campainha para a execução 
 roadmap de um projeto sem ninguém a ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o
 guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez,
 das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
-a verificar tarefas já marcadas e termina com todas verificadas não conta). O operador acrescenta só duas coisas:
+a verificar tarefas já marcadas e termina como done não conta). O operador acrescenta só duas coisas:
 
 - **`/operate`** — mostra o relatório da última execução e o plano da próxima, ambos impressos pela própria CLI do
   dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Essa linha és tu que a escreves: o
