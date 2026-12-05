@@ -73,13 +73,15 @@ H.main(() => {
     eq(r.calls, [], "another session's notice and grant → silent (keyed by the payload's session)");
     ok(H.exists(path.join(r.dir, H.flagName("autopilot-end", OTHER))), "…and another session's notice is never touched");
   }
-  for (const [label, raw, plantSid] of [["no session_id", JSON.stringify({ hook_event_name: "Notification" }), "undefined"],
-    ["a blank session_id", JSON.stringify({ session_id: "  " }), "  "], ["an empty session_id", JSON.stringify({ session_id: "" }), ""],
-    ["a session_id that is no string", JSON.stringify({ session_id: 42 }), "42"]]) {
-    const r = row((d) => { H.writeNotice(d, plantSid, "x"); H.writeGrant(d, plantSid); }, { raw });
-    eq(r.calls, [], `${label} → silent (no file is named from it)`);
+  // each payload names its event: the session id alone must be what keeps it silent (a Stop's wait sleeps through the tests' io)
+  for (const ev of ["Notification", "Stop"]) {
+    for (const [label, id, plantSid] of [["no session_id", undefined, "undefined"], ["a blank session_id", "  ", "  "], ["an empty session_id", "", ""],
+      ["a session_id that is no string", 42, "42"]]) {
+      const r = row((d) => { H.writeNotice(d, plantSid, "x"); H.writeGrant(d, plantSid); }, { raw: JSON.stringify({ session_id: id, hook_event_name: ev }), io: { sleep: () => {} } });
+      eq(r.calls, [], `${ev}, ${label} → silent (no file is named from it)`);
+    }
   }
-  for (const [label, raw] of [["a payload that is no JSON", "{not json"], ["a JSON array", JSON.stringify([{ session_id: SID }])], ["JSON null", "null"], ["an empty payload", ""]]) {
+  for (const [label, raw] of [["a payload that is no JSON", "{not json"], ["a JSON array", JSON.stringify([{ session_id: SID, hook_event_name: "Notification" }])], ["JSON null", "null"], ["an empty payload", ""]]) {
     const r = row((d) => { H.writeNotice(d, SID, "x"); H.writeGrant(d, SID); }, { raw });
     eq(r.calls, [], `${label} → silent`);
   }
