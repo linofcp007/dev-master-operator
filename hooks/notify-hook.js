@@ -3,17 +3,18 @@
 
 /**
  * dev-master-operator — the bell (zero-dependency: Node core only). Wired from hooks/hooks.json twice: as Claude Code's Notification
- * hook on idle_prompt | permission_prompt | elicitation_dialog | agent_needs_input (Claude Code waits for the user), and as an ASYNC
- * Stop hook (a turn ended — the hook runs in the background, never delays the turn). Any other event: silent. It reads two files
- * dev-spec-driven keeps for the payload's session in the OS temp folder — their NAMES only are shared (dev-spec-driven's
- * hooks/hook-utils.js sessionFlagFile: dev-spec-<kind>-<sha1(session id), 16 hex>.flag; tests/02-names.js pins both with a fixed
- * session id, as dev-spec-driven's own tests do):
+ * hook on idle_prompt | permission_prompt | elicitation_dialog | elicitation_url_dialog | agent_needs_input (Claude Code's own names
+ * for the moments it waits for the user), and as an ASYNC Stop hook (a turn ended — the hook runs in the background, never delays the
+ * turn). Any other event: silent. It reads two files dev-spec-driven keeps for the payload's session in the OS temp folder — their
+ * NAMES only are shared (dev-spec-driven's hooks/hook-utils.js sessionFlagFile: dev-spec-<kind>-<sha1(session id), 16 hex>.flag;
+ * tests/02-names.js pins both with a fixed session id, as dev-spec-driven's own tests do). The grant's look comes first, then the
+ * notice's (an end between the two is seen); the notice wins:
  *   1. `autopilot-end` — dev-spec's end notice: written when an autopilot (a section, `all`, a `run`) ends in that session; its whole
  *      content is the text to show (≤ 1 KB). A regular file of this account's, no larger than NOTICE_MAX → CLAIMED by a rename to a
  *      name of this process's own (two notifications racing: one rename wins, the other finds no file — one toast), read through the
  *      opened file's own fstat (a swap after the lstat shows there; O_NONBLOCK: a FIFO never holds the hook; O_NOFOLLOW where the
  *      platform has it: a link is never followed), then removed → a toast: title "dev-spec", body dev-spec's text as written (the
- *      feature's language).
+ *      project's language for a run, the feature's for one feature).
  *   2. else `autopilot` — the grant: when it EXISTS (a regular file of this account's — its content is dev-spec's and never read),
  *      an autopilot is on in this session.
  *      - Notification: Claude Code waits for the user → the "waiting" toast (lib/text.js, the machine's language).
@@ -41,7 +42,8 @@ const crypto = require("crypto");
 const NOTICE_MAX = 1024; // bytes of dev-spec's end notice — its contract: the text only, at most 1 KB
 const SAFETY_NET_MS = 2000; // a stdin that never ends: decide on what came, then exit
 // The Stop's wait for the end notice: one look every POLL_MS, at most POLL_MAX looks (12 s — past dev-spec's own Stop hook's 10 s
-// timeout, so its outcome is seen; under the Stop entry's 30 s with the toast's own 8 s).
+// timeout, so its outcome is seen). Claude Code does not enforce an async hook's timeout (hooks.json's 30 is inert): this cap, the
+// toast's own 8 s and the 2 s safety net are the hook's only bounds.
 const POLL_MS = 250;
 const POLL_MAX = 48;
 // A synchronous sleep (the hook has nothing else to do): Atomics.wait on a private buffer — no CPU, no timer.
@@ -102,9 +104,11 @@ function decide(raw, io = {}) {
   const uid = "uid" in io ? io.uid : typeof process.getuid === "function" ? process.getuid() : null;
   const show = (body) => (io.toast || require(path.join(__dirname, "..", "lib", "toast.js")).toast)(require(path.join(__dirname, "..", "lib", "text.js")).TITLE, body);
   const end = flagFile("autopilot-end", sid, tmp), grant = flagFile("autopilot", sid, tmp);
+  // The grant's look BEFORE the notice's: dev-spec writes the notice, then removes the grant — an end landing between the two looks
+  // leaves the notice for the second one (the order the poll's last look keeps too). Still two lstats where nothing runs.
+  const start = grantStat(grant, F, uid);
   const notice = takeNotice(end, F, uid);
   if (notice) { show(notice); return null; }
-  const start = grantStat(grant, F, uid);
   if (!start) return null;
   if (event === "Notification") { show(require(path.join(__dirname, "..", "lib", "text.js")).waiting(io.locale)); return null; }
   // Stop with the grant on: wait for dev-spec's outcome (the notice, the grant gone, or the grant rewritten), up to the cap

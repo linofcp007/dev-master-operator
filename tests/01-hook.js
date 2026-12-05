@@ -130,6 +130,16 @@ H.main(() => {
     eq(r.calls, [[T.TITLE, "mine"]], "no owner to compare (uid null — Windows) → the notice rings");
   }
   {
+    // the owner check as shipped — io names NO uid: this process's own (process.getuid() on POSIX, where the OS temp folder is
+    // shared); Windows has none to compare. The notice's lstat says another account's (this process's uid + 1).
+    const own = typeof process.getuid === "function" ? process.getuid() : null;
+    let notice;
+    const { fs: F } = H.countingFs((name, args) => (name === "lstatSync" && args[0] === notice ? { value: H.statLike(fs.lstatSync(notice), { uid: (own === null ? 0 : own) + 1 }) } : undefined));
+    const r = row((d) => { notice = H.writeNotice(d, SID, "another account's?"); }, { io: { fs: F } });
+    eq({ calls: r.calls.length, left: H.exists(notice) }, own === null ? { calls: 1, left: false } : { calls: 0, left: true },
+      "no uid given → the default owner check: POSIX, a notice of another account's → silent, left in place; Windows (no owner to compare) → it rings");
+  }
+  {
     // the stat the hook took is a small regular file, but the file grew before it was opened: judged by the opened file's own fstat
     let notice;
     const r = row((d) => { notice = H.writeNotice(d, SID, "y".repeat(4096)); }, {
@@ -247,6 +257,56 @@ H.main(() => {
     });
     eq({ landed, calls: r.calls, sleeps: r.sleeps.length }, { landed: true, calls: [[T.TITLE, "ended between the looks"]], sleeps: 2 },
       "Stop, the notice and the grant's removal between one look's two checks → the last look finds the notice: one toast");
+  }
+  {
+    // the START's window: dev-spec's end, in its order (the notice renamed in, then the grant removed), landing before the hook's k-th
+    // file look at its start — whichever file that look reads; k = 2 is between its first two looks. Either event: one toast, no wait.
+    const devSpecEnds = (dir, text) => {
+      const n = path.join(dir, H.flagName("autopilot-end", SID));
+      fs.writeFileSync(n + ".tmp", text);
+      fs.renameSync(n + ".tmp", n);
+      fs.unlinkSync(path.join(dir, H.flagName("autopilot", SID)));
+    };
+    const cases = [];
+    for (const ev of ["Stop", "Notification"]) for (const k of [1, 2]) cases.push({ ev, k });
+    const seen = cases.map(({ ev, k }) => {
+      let looks = 0, ended = false;
+      const r = stopRow((d) => H.writeGrant(d, SID), {}, {
+        raw: H.payload(SID, ev === "Stop" ? { hook_event_name: "Stop", stop_hook_active: false } : {}),
+        around: (name, args, sleeps, rec, dir) => { if (name === "lstatSync" && ++looks === k && !ended) { ended = true; devSpecEnds(dir, `ended before look ${k}`); } },
+      });
+      return { ev, k, ended, calls: r.calls, sleeps: r.sleeps.length, left: H.filesLike(r.dir, "dev-spec-") };
+    });
+    eq(seen, cases.map(({ ev, k }) => ({ ev, k, ended: true, calls: [[T.TITLE, `ended before look ${k}`]], sleeps: 0, left: [] })),
+      "dev-spec's end (the notice, then the grant's removal) between the hook's first two looks at the start → one toast, nothing left (Stop and Notification)");
+  }
+  // the wait's per-look rule: a grant that stops being a regular file of this account's counts as GONE — one last look for the notice,
+  // the wait ended at that look — never as rewritten (silent) nor as the same grant (one look more)
+  {
+    // at look 2 the grant turns into a folder, and the notice comes in the same window (after that look's notice check)
+    let grant, turned = false;
+    const r = stopRow((d) => { grant = H.writeGrant(d, SID); }, {}, {
+      around: (name, args, sleeps, rec, dir) => {
+        if (name === "lstatSync" && args[0] === grant && sleeps.length === 2 && !turned) { turned = true; H.writeNotice(dir, SID, "ended, the grant now a folder"); fs.unlinkSync(grant); fs.mkdirSync(grant); }
+      },
+    });
+    eq({ turned, calls: r.calls, sleeps: r.sleeps.length }, { turned: true, calls: [[T.TITLE, "ended, the grant now a folder"]], sleeps: 2 },
+      "Stop, the grant turned into a folder at a look, the notice in the same window → gone: the last look shows it (one toast, at that look)");
+  }
+  {
+    // at look 2 the grant's lstat says another account's (its ino, mtimeMs and size unchanged), the notice in the same window
+    const OWN = fs.lstatSync(H.tmpDir("uid-")).uid;
+    let grant, turned = false;
+    const r = stopRow((d) => { grant = H.writeGrant(d, SID); }, {}, {
+      io: { uid: OWN },
+      around: (name, args, sleeps, rec, dir) => {
+        if (name !== "lstatSync" || args[0] !== grant || sleeps.length < 2) return undefined;
+        if (!turned) { turned = true; H.writeNotice(dir, SID, "ended, the grant now another account's"); }
+        return { value: H.statLike(fs.lstatSync(grant), { uid: OWN + 1 }) };
+      },
+    });
+    eq({ turned, calls: r.calls, sleeps: r.sleeps.length }, { turned: true, calls: [[T.TITLE, "ended, the grant now another account's"]], sleeps: 2 },
+      "Stop, the grant's lstat says another account's at a look (ino, mtimeMs, size unchanged), the notice in the same window → gone: one toast at that look, never one look later");
   }
   {
     const r = stopRow((d) => H.writeGrant(d, SID), { 3: (d) => fs.unlinkSync(path.join(d, H.flagName("autopilot", SID))) });
