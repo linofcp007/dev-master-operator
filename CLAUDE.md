@@ -1,0 +1,90 @@
+# CLAUDE.md — maintainer notes for dev-master-operator
+
+Context for anyone (human or Claude) working on this plugin. Read it before changing anything.
+
+## What this is
+A Claude Code plugin: a front door (`/operate`) and a bell (an async Stop hook and a Notification hook) over dev-spec-driven's
+autopilot run. **No engine.** The run — the grant, the push, the stops, the queue, the run record, the end notice — is
+dev-spec-driven's; anything that needs an engine belongs there, behind its facade, never here. No MCP server, no agents, no
+settings of its own.
+
+## Hard constraints (the owner's)
+- **No pull requests, no GitHub Actions, no hosted CI, no Dependabot / Renovate.** Branch locally, test locally (`npm test`,
+  `npm run test:docker`), merge locally with `--no-ff`, push. No user-facing text may steer anyone toward PRs or CI
+  (`tests/07-prose.js` reads the README, the commands and this file; CHANGELOG.md is exempt).
+- **Zero runtime dependencies.** Node core only (`fs`, `os`, `path`, `crypto`, `child_process`); `tests/06-package.js` reads every
+  `require()`.
+- **No top-level `bin/`** (Claude Desktop's marketplace validator refuses a plugin that ships one).
+- **Hooks in exec form** (`"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/<x>.js"]`), and `hooks/hooks.json` is never named
+  in `plugin.json` (Claude Code loads it itself; naming it loads it twice).
+- **Never write a literal U+FEFF**, nor an HTML comment opener / closer in a `.js` file (build them: `"<" + "!--"`).
+- **The Bash tool eats backslashes** in heredocs and `node -e`: edit escape-bearing code (the PowerShell script's AppId, Windows
+  paths) with the Edit / Write tools.
+- **Nothing leaves the machine.** `plugin.json` declares `"network": { "hosts": [] }`; the notifiers are the OS's own.
+
+## The contract with dev-spec-driven (frozen — a change is a change in BOTH repositories)
+Two files in the OS temp folder, per Claude Code session, named by dev-spec-driven's `hooks/hook-utils.js` `sessionFlagFile(kind,
+id)` = `<os.tmpdir()>/dev-spec-<kind>-<first 16 hex of sha1(String(id))>.flag`:
+- `sessionFlagFile("autopilot", id)` — the grant. The operator reads its EXISTENCE (a regular file of this account's) and, during a
+  Stop's wait, its lstat's ino / mtimeMs / size — never its content or format.
+- `sessionFlagFile("autopilot-end", id)` — the end notice: the text only, ≤ 1 KB, written by dev-spec when an autopilot ends in that
+  session. The operator claims it (rename), shows it, deletes it.
+- **The order the Stop's wait relies on** (DECISIONS-OP Amendment 1): dev-spec writes the end notice BEFORE it removes the grant
+  (so during a Stop, at every instant at least one of the two files exists until the end is announced — a reader that finds
+  neither knows no end is coming); it rewrites the grant when the run goes on (another ino / mtimeMs / size); and any prompt of the
+  session removes its end notice.
+`tests/02-names.js` pins both names with the fixed session id `16df1e86-5bd9-41e3-9103-241b2b1595df` →
+`dev-spec-autopilot-c448625feaa107e6.flag` / `dev-spec-autopilot-end-c448625feaa107e6.flag`; dev-spec-driven pins the same.
+The operator never names a dev-spec file beyond these two, never reads `.specs/`, and never copies a dev-spec rule (finding the
+dev-spec CLI is the model's, through the line dev-spec's MCP server prints — `/operate` is prose). dev-spec-driven never names this
+plugin: its end notice is a file any notifier may read.
+
+## Layout
+```
+.claude-plugin/plugin.json      name, version, commands, network.hosts [] — NO hooks key, no mcpServers
+.claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
+commands/operate.md             /operate — user-only prose: dev-spec run report, then run plan, shown as printed
+hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale|quota_auto_resume_disabled (10 s)
+hooks/notify-hook.js            decide(raw, io) — the grant looked at, then the notice: the notice, else the grant (Stop: wait for dev-spec's outcome; Notification: "waiting"), else nothing
+lib/toast.js                    the OS notifier: PowerShell WinRT toast / osascript / notify-send — absolute path, no shell
+lib/text.js                     the one sentence of its own ("waiting") in EN / PT / PT-BR / ES, by the machine's locale
+scripts/test-runner.js          the suite: each tests/NN-<area>.js in its own hermetic process; last line `N passed, M failed`
+scripts/test-docker.js          the suite in Linux containers (local Docker, --network none, read-only mount)
+tests/                          01-hook · 02-names · 03-toast · 04-text · 05-process · 06-package · 07-prose (+ harness.js, fixtures/)
+```
+
+## The hook's rules
+- **Silent on any trouble, never an answer.** No stdout on any path, exit 0 always (a Notification hook can't block, an async Stop
+  hook's output is never read; this one has nothing to tell Claude Code). Events: Notification and Stop; any other (or none named)
+  → silent with no file call.
+- **Cheap where nothing runs:** one sha1 per name and TWO lstats in a session where no autopilot ran, on either event — no wait;
+  `lib/` loads only when a toast is due. `tests/01-hook.js` (in-process, an fs that counts) and `tests/05-process.js` (a spawned
+  hook with a recorder preload: fs calls under its temp folder, modules loaded) hold the count — a count, never a time.
+- **The start: the grant's lstat, then the notice's** (either event). dev-spec writes the notice, then removes the grant: an end
+  landing between the two looks is seen at the second (the poll's last look keeps the same order). Still two lstats.
+- **The Notification matcher** is every documented wait: the types Claude Code's hooks documentation names for its waits for the
+  user, `quota_auto_resume_stale` included, and `quota_auto_resume_disabled` — Claude Code's usage-limit wait ending without a
+  resume; with the grant still on, both ring "waiting": the run stopped at a usage limit. An exact list (letters, `_` and `|`;
+  `tests/06-package.js`).
+- **The Stop's wait** (the grant on, no notice at the start): a look every `POLL_MS` (250), at most `POLL_MAX` (48 — 12 s, past
+  dev-spec's own 10 s Stop hook; `tests/06-package.js` holds that relation). Claude Code does not enforce an async hook's
+  `timeout` (hooks.json's 30 is inert): this cap, the notifier's 8 s and the 2 s safety net are the hook's only bounds. Each look:
+  the notice (→ claim, toast, done); the grant (gone — or no longer a regular file of this account's — → one last look for the
+  notice, then done; another ino / mtimeMs / size → done, silent). At the cap: silent — never the "waiting" toast from a Stop. The sleep is `Atomics.wait` (no CPU, no timer); the
+  tests inject `io.sleep`, which counts the looks and lets dev-spec act at the k-th.
+- **The notice:** lstat (a regular file of this account's, ≤ 1 KB) → rename to a claim name of this process's own → open
+  `O_RDONLY | O_NONBLOCK | O_NOFOLLOW` (where defined) → judged by the fd's own fstat → read ≤ 1 KB → close → unlink. The rename
+  is the arbiter between two hooks at once (two notifications, or a Stop and a notification); Windows has no `O_NOFOLLOW` (the lstat before the claim is the guard there —
+  only this account writes in its temp folder).
+- **The notifier:** by its absolute path (a bare name would be looked up in the project first on Windows); its working folder the
+  plugin's own; `stdio: "ignore"`, `windowsHide`, a timeout under the hook's 10 s; the text in the environment (Windows) or as
+  arguments after the script (macOS) / after `--` (Linux), never inside the script.
+
+## Tests
+`npm test` → `node scripts/test-runner.js [--only <NN|name>] [--jobs <n>]`. Each file runs in its own process with a fresh temp
+folder as its cwd and its TMP / TEMP / TMPDIR (so `os.tmpdir()` is that folder), the shell's CLAUDE_* / DEV_SPEC_* /
+DEV_MASTER_OPERATOR_* / NODE_OPTIONS… dropped. A check that can't run here (a FIFO or `O_NOFOLLOW` on Windows, an executable bit)
+calls `skip()` — a skip line, never a pass. Tests never show a real notification: in-process rows inject a toaster; spawned rows
+`--require` `tests/fixtures/record.js`, which records `spawnSync` instead of running it. Run them on Windows AND in Linux
+(`npm run test:docker`) before a release. Add a row when you change behaviour, and write its mutation first (what breaks if the new
+line is deleted or inverted).

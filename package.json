@@ -1,0 +1,25 @@
+{
+  "name": "dev-master-operator",
+  "version": "1.0.0",
+  "description": "A Claude Code plugin: a front door (/operate) and a bell (a local desktop notification) over dev-spec-driven's autopilot run. Zero dependencies, no cloud, no CI.",
+  "type": "commonjs",
+  "private": true,
+  "license": "MIT",
+  "author": "Carlos Pereira <carlospereira@prodigitalkey.com>",
+  "homepage": "https://github.com/linofcp007/dev-master-operator#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/linofcp007/dev-master-operator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/linofcp007/dev-master-operator/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node scripts/test-runner.js",
+    "test:docker": "node scripts/test-docker.js"
+  },
+  "dependencies": {}
+}

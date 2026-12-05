@@ -1,0 +1,18 @@
+{
+  "name": "dev-master-operator-marketplace",
+  "owner": {
+    "name": "linofcp007"
+  },
+  "metadata": {
+    "description": "Marketplace hosting the dev-master-operator plugin.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "dev-master-operator",
+      "version": "1.0.0",
+      "source": "./",
+      "description": "A front door (/operate) and a bell (a local desktop notification) over dev-spec-driven's autopilot run. Needs dev-spec-driven 1.47.0 or later. No cloud, no CI."
+    }
+  ]
+}
