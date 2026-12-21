@@ -8,7 +8,8 @@ dev-spec-driven 1.47.0 can run a project's roadmap unattended: you type `/execut
 approved, one at a time, while you are away. dev-master-operator adds two small things around that run:
 
 - **The front door — `/operate`.** Shows the last run's report and the plan for the next one, both printed by dev-spec-driven's
-  own CLI (`dev-spec run report`, `dev-spec run plan`), with the line that starts a run. The line stays yours to type.
+  own CLI (`dev-spec run report`, `dev-spec run plan`), with the line that starts a run. With words — `/operate until the
+  Google login works` — it finds that story or roadmap feature and shows the line that runs up to it. The line stays yours to type.
 - **The bell — a desktop notification.** When a run ends, or while an autopilot is on and Claude Code waits for you, a
   notification on this machine says so, in dev-spec's own words.
 
@@ -24,7 +25,8 @@ work are dev-spec-driven's. It never approves, signs off, merges or pushes anyth
 ## Requirements
 
 - Claude Code 2.1.139 or later (the hook is in exec form) — dev-spec-driven's autopilot needs 2.1.163 or later.
-- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.58.0.
+- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.60.0.
+  Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later.
   Without it, `/operate` says so; `/handoff` and `/takeover` work without it.
 - `node` on PATH (Claude Code starts the hook with it, as it does dev-spec-driven's).
 
@@ -42,7 +44,11 @@ On Claude Code 2.1.275 or later, one step: `/plugin install dev-master-operator 
 1. **`/operate`** in the project. It runs `dev-spec run report`, then `dev-spec run plan`, and shows both as printed: the last
    run (each feature's end, ticks, checkpoints passed unseen, decisions, its next step now) and the next one (the queue, the
    features skipped and why, the approval guard, whether dev-guardian's gate is one of the project's checks, the line to type and
-   the watchdog line).
+   the watchdog line). **With words** — `/operate until the Google login works`, `/operate US-3`, `/operate up to the export` —
+   it reads the plan's stops (each queued feature's stories still ahead, with their titles), picks the ONE story or roadmap feature
+   the words name (two fit: it asks which; none: it lists them) and shows `dev-spec run plan … --until …` as printed, with the
+   line that runs up to it: `/executeTask <feature> --autopilot until US-3` or `/executeTask --autopilot run until <feature>`.
+   Your words never reach a command: only the feature's name or the story's id the plan printed does.
 2. **Type the line yourself** — the one the plan prints: `/executeTask --autopilot run`, or `/executeTask --autopilot run away`
    (Claude's questions refused: it takes the reversible path and records it) when dev-spec-driven's approval guard is at ask or
    deny — at off, the guard's default, dev-spec-driven refuses `away`. It is dev-spec-driven's own command; `/operate` never types
@@ -204,7 +210,7 @@ MIT — see [LICENSE](LICENSE).
 
 O dev-master-operator é uma porta de entrada e uma campainha para a execução em piloto automático do
 [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code, e uma passagem de testemunho entre sessões,
-chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.58.0) para o `/operate` e a campainha; o
+chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.60.0; parar numa história ou numa feature, com o `/operate` seguido de palavras, precisa do 1.60.0) para o `/operate` e a campainha; o
 `/handoff` e o `/takeover` funcionam sem ele. O dev-spec-driven 1.47.0 consegue percorrer o roadmap de um projeto sem ninguém a
 ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask
 ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
@@ -212,7 +218,9 @@ a verificar tarefas já marcadas e termina como done não conta). O operador acr
 terceira para qualquer trabalho:
 
 - **`/operate`** — mostra o relatório da última execução e o plano da próxima, ambos impressos pela própria CLI do
-  dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Essa linha és tu que a escreves: o
+  dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Com palavras — `/operate até o login
+  com Google funcionar`, `/operate US-3` — encontra essa história ou feature do roadmap no plano (se duas servirem, pergunta qual)
+  e mostra a linha que corre até lá. Essa linha és tu que a escreves: o
   `/operate` nunca a escreve, nunca a agenda e nunca abre um processo do Claude Code com ela. Escrever o `/operate` (ou qualquer
   mensagem) termina uma execução em curso.
 - **A campainha** — uma notificação no ambiente de trabalho deste computador quando uma execução termina (o aviso de fim do

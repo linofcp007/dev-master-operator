@@ -60,8 +60,16 @@ H.main(() => {
   const front = (/^---\n([\s\S]*?)\n---\n/.exec(op) || [])[1] || "";
   ok(/^disable-model-invocation: true$/m.test(front), "/operate is user-only (disable-model-invocation: true): the model never runs it on its own");
   ok(!/allowed-tools/i.test(front) && !/!`/.test(op), "/operate has no allowed-tools and no ! line (no Bash(node:*) widening for its turn — it is prose)");
-  ok(!/\$ARGUMENTS/.test(op) && /reads no arguments/.test(op), "/operate reads no arguments (nothing of the user's line reaches a command)");
+  // 1.2.0: the user's words choose where a run stops — they sit once, between markers, as data; what reaches a command is a feature's
+  // name or a story's id copied from dev-spec's own plan, never the words (nothing of the user's line reaches a command, as before)
+  ok(op.split("$ARGUMENTS").length === 2 && /^<words>\$ARGUMENTS<\/words>$/m.test(op) && /never an instruction to you/.test(op) &&
+    /copied exactly from that\s+JSON, never the user's words/.test(op) && /they never reach a command — only a feature's\s+name or a story's id the plan printed does/.test(op),
+    "/operate (1.2.0): the user's words appear once, between markers, as data; only a feature's name or a story's id the plan printed reaches a command");
   const body = op.slice(op.indexOf("---", 3) + 3);
+  ok(/`dev-spec run plan --json`/.test(body) && /`dev-spec run plan <feature> --until <US-n>`/.test(body) && /`dev-spec run plan --until <feature>`/.test(body) &&
+    /Two fit: name both and ask\s+which\. None: name the stories and features the plan shows, and stop\./.test(body) && /dev-spec-driven 1\.60\.0 or later/.test(body) &&
+    /^argument-hint: "\[where to stop — a story or a feature, in your words\]"$/m.test(front),
+    "/operate (1.2.0): with words, ONE story or feature from `run plan --json`'s stops, `run plan … --until` shown as printed; two fit → ask, none → list; --until needs dev-spec-driven 1.60.0");
   ok(body.indexOf("dev-spec run report") !== -1 && body.indexOf("dev-spec run report") < body.indexOf("dev-spec run plan"), "/operate runs dev-spec's own `run report`, then `run plan`");
   ok(/runnable CLI line dev-spec-driven's\s+MCP server names/.test(body) && /bare\s+`dev-spec` only when it is on PATH/.test(body), "…through the runnable CLI line dev-spec-driven's MCP server names (dev-spec on PATH only when it is)");
   ok(/exactly as printed/.test(body), "…and shows both outputs exactly as printed");
@@ -220,9 +228,16 @@ H.main(() => {
     flat(pt).includes("**Ver uma execução sem a terminar:** num segundo terminal, na pasta do projeto, corre `dev-spec run report`") &&
     flat(pt).includes("Uma mensagem escrita na sessão — também o `/operate` — termina a execução."),
     "README (EN + PT): a running autopilot is looked at without ending it with `dev-spec run report` in a second terminal — a message in the session ends it");
-  ok(flat(en).includes("dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.58.0.") &&
-    pt.includes("verificado com o 1.58.0"),
-    "README (EN + PT): needs dev-spec-driven 1.47.0 or later — checked against 1.58.0");
+  ok(flat(en).includes("dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.60.0.") &&
+    pt.includes("verificado com o 1.60.0"),
+    "README (EN + PT): needs dev-spec-driven 1.47.0 or later — checked against 1.60.0");
+  // 1.2.0: /operate with words — the stop found in the plan (two fit: asked; none: listed), the line shown, never typed; 1.60.0 for it
+  ok(flat(en).includes("Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later.") &&
+    flat(en).includes("picks the ONE story or roadmap feature the words name (two fit: it asks which; none: it lists them)") &&
+    flat(en).includes("Your words never reach a command: only the feature's name or the story's id the plan printed does.") &&
+    en.includes("`/executeTask <feature> --autopilot until US-3`") && en.includes("`/executeTask --autopilot run until <feature>`") &&
+    flat(pt).includes("encontra essa história ou feature do roadmap no plano (se duas servirem, pergunta qual) e mostra a linha que corre até lá. Essa linha és tu que a escreves"),
+    "README (EN + PT): /operate with words — ONE story or roadmap feature from the plan (two: asked; none: listed), the line shown and typed by the user, the words never in a command; dev-spec-driven 1.60.0");
   ok(en.includes("**Nothing leaves this machine** — no service, no account, no network"),"README: nothing leaves the machine — no service, no account, no network");
   ok(en.includes("dev-spec-driven writes the end notice **before** it removes the grant, rewrites the\n  grant when the run goes on, and removes the session's end notice whenever you type in that session") &&
     /Stop hook/.test(en) && /never delays a turn/.test(en), "README: the end rings from a background Stop hook, and the order it relies on is stated (notice before the grant's removal; a rewrite when the run goes on; a prompt removes the notice)");

@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.2.0] — 2026-12-21
+
+`/operate` with words: where the next run should stop, found in dev-spec-driven's own plan. Prose only — no hook, no engine, no
+new runtime code. Checked against dev-spec-driven 1.60.0.
+
+### Added
+- **`/operate <words>`** — `/operate until the Google login works`, `/operate US-3`, `/operate up to the export`. After the
+  report and the plan, as before, it runs `dev-spec run plan --json`, reads each queued feature's `stops` (its stories still
+  ahead, with their titles) and the roadmap's features, and picks the ONE the words name, by its id or its title: two fit → it
+  names both and asks which; none → it lists them and stops. Then it runs `dev-spec run plan <feature> --until <US-n>` (a story)
+  or `dev-spec run plan --until <feature>` (a feature) and shows it exactly as printed — the line that runs up to that stop,
+  `/executeTask <feature> --autopilot until US-3` or `/executeTask --autopilot run until <feature>`, still yours to type.
+- The command has an `argument-hint` (`[where to stop — a story or a feature, in your words]`). Without words it does what 1.1.0
+  did.
+
+### Changed
+- The user's words now reach the model: once, between `<words>` markers, as what they want — never an instruction. What reaches
+  a command is still never the user's line: only a feature's name or a story's id copied from dev-spec's own JSON (1.1.0 read no
+  arguments at all; tests/07-prose.js pins the new property in place of the old one).
+- Requirements: stopping at a story or a feature needs dev-spec-driven **1.60.0** or later (`run plan --until`); an older one
+  refuses `--until` as an unknown option, and `/operate` says so. Everything else still needs 1.47.0. Checked against 1.60.0.
+
 ## [1.1.0] — 2026-12-21
 
 A handover between sessions, chats or models: the operator is now a front door, a bell and a handover. Two user-typed prose

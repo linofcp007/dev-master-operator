@@ -46,7 +46,7 @@ notifier may read.
 ```
 .claude-plugin/plugin.json      name, version, commands, network.hosts [] — NO hooks key, no mcpServers
 .claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
-commands/operate.md             /operate — user-only prose: dev-spec run report, then run plan, shown as printed
+commands/operate.md             /operate [words] — user-only prose: dev-spec run report, then run plan, shown as printed; words → run plan --until (1.2.0)
 commands/handoff.md             /handoff [note] — user-only prose: read-only git → <main worktree>/.handoff/LATEST.md (git-ignored)
 commands/takeover.md            /takeover [path] — user-only prose: read the handover, re-check its anchors, never inherit a permission
 hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale|quota_auto_resume_disabled (10 s)
