@@ -1,15 +1,22 @@
 # dev-master-operator
 
-A front door and a bell over [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven)'s autopilot run, for Claude Code.
+A front door, a bell and a handover for Claude Code: the first two over
+[dev-spec-driven](https://github.com/linofcp007/dev-spec-driven)'s autopilot run, the third between sessions, chats or models.
 
 dev-spec-driven 1.47.0 can run a project's roadmap unattended: you type `/executeTask --autopilot run` — or
 `/executeTask --autopilot run away` when its approval guard is at ask or deny — and it works through the features whose tasks you
-approved, one at a time, while you are away. dev-master-operator adds two small things around that run and nothing else:
+approved, one at a time, while you are away. dev-master-operator adds two small things around that run:
 
 - **The front door — `/operate`.** Shows the last run's report and the plan for the next one, both printed by dev-spec-driven's
   own CLI (`dev-spec run report`, `dev-spec run plan`), with the line that starts a run. The line stays yours to type.
 - **The bell — a desktop notification.** When a run ends, or while an autopilot is on and Claude Code waits for you, a
   notification on this machine says so, in dev-spec's own words.
+
+And one for any work, with or without dev-spec-driven:
+
+- **The handover — `/handoff` and `/takeover`.** Before you change chat, session or model, `/handoff` writes where the work
+  stands, what's left and the next step to `.handoff/LATEST.md` (git-ignored); in the new one, `/takeover` reads it and re-checks
+  it against git before trusting it. Any other tool can read the file too.
 
 It has no engine, no MCP server, no agents and no settings of its own: the run, its record, its stops and the agents that do the
 work are dev-spec-driven's. It never approves, signs off, merges or pushes anything.
@@ -17,7 +24,8 @@ work are dev-spec-driven's. It never approves, signs off, merges or pushes anyth
 ## Requirements
 
 - Claude Code 2.1.139 or later (the hook is in exec form) — dev-spec-driven's autopilot needs 2.1.163 or later.
-- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`). Without it, `/operate` says so.
+- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.58.0.
+  Without it, `/operate` says so; `/handoff` and `/takeover` work without it.
 - `node` on PATH (Claude Code starts the hook with it, as it does dev-spec-driven's).
 
 ## Install
@@ -44,6 +52,11 @@ On Claude Code 2.1.275 or later, one step: `/plugin install dev-master-operator 
    ticked tasks and ends done does not count), when a feature pauses for you while one of its agents is still running, or at
    **any** message you type.
 4. **Back:** `/operate` again. Typing it ends a run that is still going (any message does); the report shows where it stopped.
+
+**To look at a run without ending it**, run `dev-spec run report` in a second terminal, from the project's folder — with a plugin
+install, `node "<dev-spec-driven's plugin folder>/cli/dev-spec.js" run report` (the runnable line dev-spec-driven's MCP server
+names). It only reads the run's record, which grows as each feature ends: the features that ended so far, and each one's next step
+now. A message typed in the session — `/operate` too — ends the run.
 
 ## Waking after a usage limit — the per-launch watchdog line
 
@@ -111,6 +124,31 @@ The full list is dev-spec-driven's:
 - **Cost in your other sessions** (the plugin is user-wide): at each turn's end (in the background) and each time Claude Code waits
   for you, one Node start and two file checks in the temp folder. Nothing is written, nothing else is loaded, nothing waits.
 
+## The handover — `/handoff` and `/takeover`
+
+A new chat, a new session, another model or another tool starts blind. Two commands carry the work across — both yours to type
+(Claude never runs them on its own), both instructions to the model with no code of their own.
+
+- **`/handoff [note]`** in the session that ends. It reads git with read-only calls (the branch, HEAD, the dirty files, the
+  worktrees, the unpushed commits, the stash count) and writes `.handoff/LATEST.md` in the main worktree: what this is, where
+  it's at, what's left, the ONE next step, your decisions (what you allowed and what you refused, in your words, dated), what was
+  verified (command → result, commit) and what was only claimed, the anchors, what still runs (by id or path) and the commands
+  that read the live state. With dev-spec-driven it records each in-flight feature's `dev-spec next-action <feature>` — the
+  command, never a copy of its answer: dev-spec-driven stays the record of the spec state. An earlier `LATEST.md` is kept, renamed
+  to its own date and time. It writes nothing else, and ends with the line to paste into the next session or another tool:
+  `Read .handoff/LATEST.md and take over: re-check its anchors before trusting it.`
+- **`/takeover [path]`** in the new session. It reads the handover (or the file you name), then re-checks it before trusting it:
+  the branch, HEAD, the dirty files and the worktrees against its anchors, and what came after its HEAD; a verified item whose
+  commit moved becomes "claimed (moved since)"; dev-spec's next-action wins over the handover on spec state. It re-runs only the
+  cheapest check the next step needs and asks before a long one. It reports in four lines and goes on with the next step when it
+  is local and reversible; otherwise it asks.
+- **What never carries over: a permission.** An approval, an autopilot or away grant, a yes to push, merge, tag, release or
+  delete — the handover records each as history, and the new session asks you again. A security finding is never accepted on a
+  ruling the handover records.
+- **The file.** Plain Markdown — headings in English, the text in your conversation's language — that any tool or model can read.
+  `.handoff/` holds a `.gitignore` with `*`, so nothing in it is ever committed. No secret goes into it (tokens, keys, `.env`
+  values), nor a whole diff or log — their paths. Delete the folder when you no longer need it.
+
 ## Stated limits
 
 - **Measured headless, not in the VS Code extension itself** (Claude Code 2.1.335, a session hosted through the Agent SDK — as
@@ -137,6 +175,10 @@ The full list is dev-spec-driven's:
   while a task is scheduled in the session; auto-continue at a usage limit ends a run; a feature never runs in the same run as a
   feature it depends on; features on another feature's branch wait for you; the run record is the last run's, git-ignored, a
   report — not evidence.
+- **A handover is the old session's word.** `/takeover` re-checks what git and dev-spec-driven can answer; the rest — the
+  decisions, what is left, the next step — is what the old session wrote: context, never proof or permission. It is written by the
+  model following `/handoff`'s rules, not by code: nothing checks it mechanically. One `LATEST.md` per repository: a later
+  `/handoff` keeps the earlier one under its date and time.
 
 ## Uninstall
 
@@ -145,8 +187,9 @@ The full list is dev-spec-driven's:
 /plugin marketplace remove dev-master-operator-marketplace
 ```
 
-It leaves nothing behind: it changes no settings and writes no file. The only files it touches are dev-spec's end notices in the
-OS temp folder, deleted once shown.
+It changes no settings. The only files it writes are the handovers you ask for — `.handoff/` in your projects, git-ignored:
+delete the folder when you no longer need it. The only others it touches are dev-spec's end notices in the OS temp folder,
+deleted once shown.
 
 ## Development
 
@@ -160,11 +203,13 @@ MIT — see [LICENSE](LICENSE).
 ## Português
 
 O dev-master-operator é uma porta de entrada e uma campainha para a execução em piloto automático do
-[dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code. O dev-spec-driven 1.47.0 consegue percorrer o
-roadmap de um projeto sem ninguém a ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o
-guarda de aprovações dele está em ask ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez,
-das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
-a verificar tarefas já marcadas e termina como done não conta). O operador acrescenta só duas coisas:
+[dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code, e uma passagem de testemunho entre sessões,
+chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.58.0) para o `/operate` e a campainha; o
+`/handoff` e o `/takeover` funcionam sem ele. O dev-spec-driven 1.47.0 consegue percorrer o roadmap de um projeto sem ninguém a
+ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask
+ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
+a verificar tarefas já marcadas e termina como done não conta). O operador acrescenta duas coisas à volta dessa execução, e uma
+terceira para qualquer trabalho:
 
 - **`/operate`** — mostra o relatório da última execução e o plano da próxima, ambos impressos pela própria CLI do
   dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Essa linha és tu que a escreves: o
@@ -179,8 +224,28 @@ a verificar tarefas já marcadas e termina como done não conta). O operador acr
   reescrita quando a execução continua, e o aviso é apagado sempre que escreves nessa sessão. Windows: a notificação do Windows
   PowerShell, sem módulos nem ficheiros de script; macOS: `osascript`; Linux: `notify-send`. Nada sai deste computador: sem
   serviço, sem conta, sem rede.
+- **A passagem de testemunho — `/handoff` e `/takeover`** — antes de mudares de chat, de sessão ou de modelo, o
+  `/handoff [nota]` lê o git só com comandos de leitura (branch, HEAD, ficheiros alterados, worktrees, commits por enviar, número
+  de stashes) e escreve `.handoff/LATEST.md` na worktree principal: o que é, onde está, o que falta, UM próximo passo, as tuas
+  decisões (o que permitiste e o que recusaste, com as tuas palavras e a data), o que foi verificado (comando → resultado, commit)
+  e o que só foi afirmado, as âncoras, o que ainda corre (por id ou caminho) e os comandos que leem o estado vivo. Com o
+  dev-spec-driven, regista o `dev-spec next-action <feature>` de cada feature em curso — o comando, nunca uma cópia da resposta.
+  Um `LATEST.md` anterior fica guardado com a data e a hora dele. No fim imprime a linha a colar na sessão seguinte ou noutra
+  ferramenta: `Read .handoff/LATEST.md and take over: re-check its anchors before trusting it.` Na sessão nova, o
+  `/takeover [caminho]` lê-o e volta a verificar antes de confiar: branch, HEAD, ficheiros alterados e worktrees contra as
+  âncoras; um item verificado cujo commit mudou passa a "afirmado (mudou desde então)"; o next-action do dev-spec vale mais do que
+  a passagem no estado das specs; só a verificação mais barata de que o próximo passo precisa, e pergunta antes de uma longa.
+  Nunca herda uma permissão: uma aprovação, uma concessão de piloto automático ou away, um sim a push, merge, tag, release ou
+  apagar ficam registados como história e a sessão nova pergunta-te outra vez; uma falha de segurança nunca é aceite por uma
+  decisão herdada. A pasta `.handoff/` tem um `.gitignore` com `*`: nada dela vai para um commit. Nunca leva segredos (tokens,
+  chaves, valores do `.env`) nem diffs ou logs inteiros — os caminhos deles. Markdown simples: qualquer ferramenta o lê.
 
 Não tem motor, nem servidor MCP, nem agentes, nem definições próprias; nunca aprova, assina, faz merge ou push.
+
+**Ver uma execução sem a terminar:** num segundo terminal, na pasta do projeto, corre `dev-spec run report` (numa instalação do
+plugin: `node "<pasta do plugin dev-spec-driven>/cli/dev-spec.js" run report`, a linha que o servidor MCP do dev-spec-driven
+indica). Só lê o registo da execução, que cresce à medida que cada feature termina. Uma mensagem escrita na sessão — também o
+`/operate` — termina a execução.
 
 **Acordar depois de um limite de utilização:** arranca a sessão da noite com o watchdog do Claude Code, só nesse arranque
 (PowerShell: `try { $env:CLAUDE_CODE_RETRY_WATCHDOG='1'; $env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS='21600000'; claude } finally { Remove-Item Env:CLAUDE_CODE_RETRY_WATCHDOG, Env:CLAUDE_CODE_RETRY_WATCHDOG_MAX_USAGE_LIMIT_WAIT_MS -ErrorAction SilentlyContinue }`).
@@ -205,9 +270,13 @@ termina (documentação do Claude Code): um `-p` que sai no fim da execução po
 execução. Uma mensagem que um comando corrido pelo Claude envie para a própria sessão chega ao dev-spec-driven como escrita por ti
 e pode iniciar uma execução (o dev-spec-driven declara-o; o mesmo alcance de um ficheiro de concessão escrito à mão). Os limites
 da própria execução (um processo novo do Claude Code que o agente abra parece escrito por ti; um ficheiro de concessão escrito
-pelo agente atravessa checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação dele.
+pelo agente atravessa checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação dele. Uma
+passagem de testemunho é a palavra da sessão antiga: o `/takeover` volta a verificar o que o git e o dev-spec-driven sabem
+responder; o resto (decisões, o que falta, o próximo passo) é contexto, nunca prova nem permissão — escrito pelo modelo segundo as
+regras do `/handoff`, sem código que o verifique.
 
 **Desinstalar:** `/plugin uninstall dev-master-operator@dev-master-operator-marketplace` e
-`/plugin marketplace remove dev-master-operator-marketplace`. Não deixa nada: não muda definições nem escreve ficheiros.
+`/plugin marketplace remove dev-master-operator-marketplace`. Não muda definições; os únicos ficheiros que escreve são as
+passagens de testemunho que pedes (`.handoff/` nos teus projetos, fora do git — apaga a pasta quando já não precisares dela).
 
 Testes locais, sem CI: `npm test` e `npm run test:docker`.

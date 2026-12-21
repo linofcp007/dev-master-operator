@@ -4,9 +4,10 @@ Context for anyone (human or Claude) working on this plugin. Read it before chan
 
 ## What this is
 A Claude Code plugin: a front door (`/operate`) and a bell (an async Stop hook and a Notification hook) over dev-spec-driven's
-autopilot run. **No engine.** The run — the grant, the push, the stops, the queue, the run record, the end notice — is
-dev-spec-driven's; anything that needs an engine belongs there, behind its facade, never here. No MCP server, no agents, no
-settings of its own.
+autopilot run, and a handover (`/handoff`, `/takeover`) between sessions, chats or models — with or without dev-spec-driven.
+**No engine.** The run — the grant, the push, the stops, the queue, the run record, the end notice — is dev-spec-driven's, and so
+is the spec state a handover points at; anything that needs an engine belongs there, behind its facade, never here. No MCP
+server, no agents, no settings of its own. The three commands are prose (instructions to the model); the hook is the only code.
 
 ## Hard constraints (the owner's)
 - **No pull requests, no GitHub Actions, no hosted CI, no Dependabot / Renovate.** Branch locally, test locally (`npm test`,
@@ -36,14 +37,18 @@ id)` = `<os.tmpdir()>/dev-spec-<kind>-<first 16 hex of sha1(String(id))>.flag`:
 `tests/02-names.js` pins both names with the fixed session id `16df1e86-5bd9-41e3-9103-241b2b1595df` →
 `dev-spec-autopilot-c448625feaa107e6.flag` / `dev-spec-autopilot-end-c448625feaa107e6.flag`; dev-spec-driven pins the same.
 The operator never names a dev-spec file beyond these two, never reads `.specs/`, and never copies a dev-spec rule (finding the
-dev-spec CLI is the model's, through the line dev-spec's MCP server prints — `/operate` is prose). dev-spec-driven never names this
-plugin: its end notice is a file any notifier may read.
+dev-spec CLI is the model's, through the line dev-spec's MCP server prints — `/operate` is prose). The handover commands only ask
+whether a `.specs/` folder exists, then name dev-spec's own commands (`spec_status {}` / `dev-spec list`, `dev-spec next-action
+<feature>`, `dev-spec run report`) — never a `.specs/` file. dev-spec-driven never names this plugin: its end notice is a file any
+notifier may read.
 
 ## Layout
 ```
 .claude-plugin/plugin.json      name, version, commands, network.hosts [] — NO hooks key, no mcpServers
 .claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
 commands/operate.md             /operate — user-only prose: dev-spec run report, then run plan, shown as printed
+commands/handoff.md             /handoff [note] — user-only prose: read-only git → <main worktree>/.handoff/LATEST.md (git-ignored)
+commands/takeover.md            /takeover [path] — user-only prose: read the handover, re-check its anchors, never inherit a permission
 hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale|quota_auto_resume_disabled (10 s)
 hooks/notify-hook.js            decide(raw, io) — the grant looked at, then the notice: the notice, else the grant (Stop: wait for dev-spec's outcome; Notification: "waiting"), else nothing
 lib/toast.js                    the OS notifier: PowerShell WinRT toast / osascript / notify-send — absolute path, no shell
@@ -79,6 +84,29 @@ tests/                          01-hook · 02-names · 03-toast · 04-text · 05
 - **The notifier:** by its absolute path (a bare name would be looked up in the project first on Windows); its working folder the
   plugin's own; `stdio: "ignore"`, `windowsHide`, a timeout under the hook's 10 s; the text in the environment (Windows) or as
   arguments after the script (macOS) / after `--` (Linux), never inside the script.
+
+## The handover commands (`/handoff`, `/takeover`)
+- **Prose, no engine.** Two user-only command files (`disable-model-invocation: true`, no `allowed-tools`, no `!` line): no
+  hook, no MCP server, no agent, no runtime code. A rule that needs code belongs in dev-spec-driven, never here.
+- **Read-only git.** Every git command they name reads (`rev-parse`, `worktree list`, `status`, `log`, `stash list`, `ls-files`,
+  `merge-base --is-ancestor`); neither commits, pushes, stashes, branches or cleans. `/handoff` writes only under
+  `<main worktree>/.handoff/` (the first entry of `git worktree list --porcelain`), with the model's file tools, never a shell
+  command (the note and the decisions are the user's text).
+- **The file.** `LATEST.md`: `# Handover — <repo> — <YYYY-MM-DD HH:MM>`, the "context, not proof" line, then ten sections whose
+  headings are English and stable (What this is · Where it's at · What's left · Next step · Decisions of the user · Verified ·
+  Claimed, not verified · Anchors · Running · Resume); the body in the conversation's language. A previous `LATEST.md` is kept
+  as `<YYYY-MM-DD-HHMM>.md` (no `:`, Windows). No secret, no whole diff or log.
+- **`.handoff/.gitignore` holding `*` comes first**, before any other file of the folder is written: nothing in it is ever
+  committed. A file of `.handoff/` git already tracks is reported to the user, never removed from the index by the model.
+- **dev-spec-driven is the system of record** for spec state: the handover records the next-action COMMAND per in-flight
+  feature, never its output; `/takeover` runs it and its answer wins over the handover.
+- **Never inherit, never standing.** `/handoff` records an approval, a grant (autopilot, away) or a yes to push / merge / tag /
+  release / delete under Decisions as dated history only; `/takeover` never acts on one, nor accepts a security finding on an
+  inherited ruling — it asks. It re-checks every anchor (a Verified item whose commit moved is "claimed (moved since)"), runs
+  only the cheapest check and asks before one over ~2 minutes, and checks Running items by id / path only — never stops or cleans
+  anything by name or pattern.
+- `tests/07-prose.js` pins these rules sentence by sentence (and the README's account of them); `tests/06-package.js` counts the
+  three command files.
 
 ## Tests
 `npm test` → `node scripts/test-runner.js [--only <NN|name>] [--jobs <n>]`. Each file runs in its own process with a fresh temp
