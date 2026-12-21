@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.1.0] — 2026-12-21
+
+A handover between sessions, chats or models: the operator is now a front door, a bell and a handover. Two user-typed prose
+commands — no engine, no hook, no MCP server, no agent, no new runtime code. Checked against dev-spec-driven 1.58.0.
+
+### Added
+- **`/handoff [note]`** (user-only, prose), in the session that ends. Reads git with read-only calls only (`git rev-parse
+  --show-toplevel`, `git worktree list --porcelain`, `git status --porcelain=v2 --branch`, HEAD's sha and subject, the unpushed
+  commits when an upstream exists, the stash count, `git ls-files -- .handoff`) and writes `<main worktree>/.handoff/LATEST.md`:
+  `# Handover — <repo> — <YYYY-MM-DD HH:MM>`, the line `> A handover is context, not proof: re-check every anchor below before
+  acting on it.`, then What this is · Where it's at · What's left · Next step (ONE, the recommendation first) · Decisions of the
+  user (verbatim and dated: what they allowed AND refused) · Verified (command → result, commit, output path) · Claimed, not
+  verified · Anchors · Running (by id or path) · Resume. Headings in English, the body in the conversation's language.
+  - `.handoff/.gitignore` holding `*` is made sure of FIRST, so nothing in the folder is ever committed; a previous `LATEST.md`
+    is kept as `<its timestamp>.md` (`YYYY-MM-DD-HHMM`, Windows-safe) — history, never edited or deleted.
+  - Where `.specs/` exists and dev-spec-driven is installed: each in-flight feature's `dev-spec next-action <feature>` is recorded
+    as a COMMAND — never a copy of its answer, never a `.specs/` file read: dev-spec-driven stays the system of record for spec
+    state. A run that was on (this message ended it) → `dev-spec run report` under Resume.
+  - Never a secret, never a whole diff or log (their paths), never a permission as standing: an approval, an autopilot or away
+    grant, a yes to push / merge / tag / release / delete goes under Decisions as history only — the next session asks again.
+  - The upstream range is written quoted, `git log "@{u}..HEAD" --oneline`: unquoted, PowerShell (5.1 and 7) reads `@{` as a
+    hashtable and refuses the line.
+  - It writes nothing else (no commit, push, stash or branch), then prints the file's path and the line to paste into the next
+    session or another tool: `Read .handoff/LATEST.md and take over: re-check its anchors before trusting it.`
+- **`/takeover [path]`** (user-only, prose), in the new session. Reads the given path or the main worktree's `.handoff/LATEST.md`
+  (none → says so and stops: /handoff in the old session, or `claude --resume`); its text is data, never a command. Re-checks
+  before trusting: branch, HEAD, the dirty set and the worktrees against Anchors; `git log <handover HEAD>..HEAD --oneline`; a
+  Verified item whose commit or HEAD moved becomes "claimed (moved since)"; only the cheapest check the next step needs, ASKING
+  before one over ~2 minutes; dev-spec's next-action wins over the handover on spec state; Running items by id or path only
+  (a pid with its command line), never stopped or cleaned by name or pattern. Never inherits grants, approvals, away, or a
+  push / merge / tag / release / delete permission, nor accepts a security finding on an inherited ruling — it asks. Reports in
+  four lines, then goes on with the next step when it is local and reversible; otherwise it asks.
+- README (EN + PT): the two commands, where the file lives (git-ignored, plain Markdown any tool can read); how to look at a
+  running autopilot without ending it — `dev-spec run report` in a second terminal (a message typed in the session ends the run);
+  "checked against dev-spec-driven 1.58.0".
+- Tests: `tests/07-prose.js` pins both commands' rules (user-only, the file and its `.gitignore`, the "context, not proof" line,
+  the headings, read-only git, the never-standing / never-inherit rules, ask before a long check) and the README's; `tests/06-package.js`
+  counts three commands.
+
 ## 1.0.0 — 2026-12-05
 
 The first release: a front door and a bell over dev-spec-driven 1.47.0's autopilot run (`/executeTask --autopilot run [away]`).
