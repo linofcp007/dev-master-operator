@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.0] — 2026-12-21
+## [1.2.0] — 2026-12-22
 
 `/operate` with words: where the next run should stop, found in dev-spec-driven's own plan. Prose only — no hook, no engine, no
 new runtime code. Checked against dev-spec-driven 1.60.0.
