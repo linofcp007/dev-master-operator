@@ -29,6 +29,8 @@ the PDK AI Hub publishes the accounts there, this plugin its runs and projects. 
 - `/operate` with no words adds, after the two outputs shown as printed, two to five plain sentences on what waits for you and
   the plan's estimate — never in their place.
 - The test runner points `DEV_MASTER_OPERATOR_DATA_DIR` at a folder that does not exist: a test never writes the user's folder.
+- A mutation pass of 14 mutants over the new code: 13 killed (one needed a new row: a file past the size bound, of its own
+  schema) and 1 equivalent (the record's own `fs`: the hook runs with none of the tests' stand-ins).
 
 ### Stated
 - Claude Code fires no hook when a usage-limit wait starts, nor for a long turn (its hooks documentation): the bell rings when the

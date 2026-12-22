@@ -70,8 +70,11 @@ const linkOk = (() => { const d = H.tmpDir("ln-"); try { fs.symlinkSync(d, path.
   fs.writeFileSync(path.join(d, "x.json"), "not json at all");
   eq([D.writeDoc(d, "o.json", "pdk.projects", "d", {}), read(path.join(d, "o.json")).data, D.writeDoc(d, "x.json", "pdk.projects", "d", {}), fs.readFileSync(path.join(d, "x.json"), "utf8")],
     [false, { mine: true }, false, "not json at all"], "writeDoc: a file of another schema, or not JSON, is someone else's — left as it was");
-  fs.writeFileSync(path.join(d, "big.json"), " ".repeat(D.READ_MAX + 1));
-  ok(D.writeDoc(d, "big.json", "pdk.projects", "d", {}) === false && fs.statSync(path.join(d, "big.json")).size === D.READ_MAX + 1, "writeDoc: a file past READ_MAX is left (never read whole)");
+  // valid JSON of its own schema, only too big: the size alone refuses it
+  const big = envelope("pdk.projects", { pad: "x".repeat(D.READ_MAX) });
+  fs.writeFileSync(path.join(d, "big.json"), big);
+  ok(Buffer.byteLength(big) > D.READ_MAX && D.writeDoc(d, "big.json", "pdk.projects", "d", {}) === false && fs.readFileSync(path.join(d, "big.json"), "utf8") === big,
+    "writeDoc: a file past READ_MAX is left, even of its own schema (never read whole)");
   eq(D.writeDoc(path.join(d, "none"), "p.json", "pdk.projects", "d", {}), false, "writeDoc: no folder → false (never created)");
   ok(!H.exists(path.join(d, "none")), "…and none is made");
   if (linkOk) {
