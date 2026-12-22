@@ -68,9 +68,22 @@ H.main(() => {
   const body = op.slice(op.indexOf("---", 3) + 3);
   ok(/`dev-spec run plan --json`/.test(body) && /`dev-spec run plan <feature> --until <US-n>`/.test(body) && /`dev-spec run plan --until <feature>`/.test(body) &&
     /Two fit: name both and ask\s+which\. None: name the stories and features the plan shows, and stop\./.test(body) && /dev-spec-driven 1\.60\.0 or later/.test(body) &&
-    /^argument-hint: "\[where to stop — a story or a feature, in your words\]"$/m.test(front),
+    /^argument-hint: "\[where to stop — a story or a feature, in your words\] \| check \| all \[folder\] \| history \| verify \[feature\]"$/m.test(front),
     "/operate (1.2.0): with words, ONE story or feature from `run plan --json`'s stops, `run plan … --until` shown as printed; two fit → ask, none → list; --until needs dev-spec-driven 1.60.0");
   ok(body.indexOf("dev-spec run report") !== -1 && body.indexOf("dev-spec run report") < body.indexOf("dev-spec run plan"), "/operate runs dev-spec's own `run report`, then `run plan`");
+  // 1.3.0: the modes the first word chooses — check / all (this plugin's script, by ${CLAUDE_PLUGIN_ROOT}, with dev-spec's CLI file),
+  // history (dev-spec's run report --history, 1.61.0), verify (finish --run, NEVER --write); a summary only AFTER the outputs, never in
+  // their place; check's unknown never read as ok; all's folder is the path the file tools showed, in single quotes, never the words
+  const fb = flat(body);
+  ok(/The first word of the words chooses what to show: `check`, `all`, `history` or `verify` \(in any case\)/.test(fb) &&
+    fb.includes('`node "${CLAUDE_PLUGIN_ROOT}/scripts/operate.js" check --dev-spec "<dev-spec.js>"`') &&
+    fb.includes("`node \"${CLAUDE_PLUGIN_ROOT}/scripts/operate.js\" all '<folder>' --dev-spec \"<dev-spec.js>\"`") &&
+    fb.includes("(`ok` null: never read it as ok)") && fb.includes("Never fix one yourself.") &&
+    fb.includes("pass the absolute path they show, in single quotes — never the user's words; a path holding a quote, a `$` or a backtick: say so, and stop.") &&
+    fb.includes("run `dev-spec run report --history` and show it exactly as printed") && /the run history needs dev-spec-driven 1\.61\.0 or later/.test(fb) &&
+    fb.includes("Run `dev-spec finish <feature> --run` — never with `--write` — and show its output exactly as printed.") && fb.includes("it merges and closes nothing") &&
+    fb.includes("never a summary in their place, never a line left out. Then, in two to five plain sentences of your own after them, what waits for the user"),
+    "/operate (1.3.0): the first word chooses check / all / history / verify — the script by ${CLAUDE_PLUGIN_ROOT}, unknown never ok, never a fix; all's folder from the file tools, quoted; history needs 1.61.0; verify is finish --run never --write; the plain summary only after the outputs");
   ok(/runnable CLI line dev-spec-driven's\s+MCP server names/.test(body) && /bare\s+`dev-spec` only when it is on PATH/.test(body), "…through the runnable CLI line dev-spec-driven's MCP server names (dev-spec on PATH only when it is)");
   ok(/exactly as printed/.test(body), "…and shows both outputs exactly as printed");
   // the model-facing text names no way to start one: a prohibition listing them would point at them. The bullet pinned WHOLE, between
@@ -211,8 +224,16 @@ H.main(() => {
   // /handoff writes files now: the README never says the plugin writes none (EN + PT), and says which ones it writes
   ok(!/writes no file/.test(en) && !/nem escreve ficheiros/.test(pt) &&
     flat(en).includes("The only files it writes are the handovers you ask for — `.handoff/` in your projects, git-ignored") &&
-    flat(pt).includes("os únicos ficheiros que escreve são as passagens de testemunho que pedes (`.handoff/` nos teus projetos, fora do git"),
-    "README (EN + PT): uninstall names the files it writes — the handovers in .handoff/, git-ignored (never \"writes no file\")");
+    flat(pt).includes("os únicos ficheiros que escreve são as passagens de testemunho que pedes (`.handoff/` nos teus projetos, fora do git") &&
+    flat(en).includes("and, only where the shared data folder exists, its `runs.json` and `projects.json` there.") &&
+    flat(pt).includes("só onde a pasta de dados partilhada existe, o `runs.json` e o `projects.json` dela."),
+    "README (EN + PT): uninstall names the files it writes — the handovers in .handoff/, git-ignored, and (1.3.0) runs.json / projects.json only where the shared data folder exists (never \"writes no file\")");
+  // 1.3.0: the shared data folder — never created, what is written and read, never a secret; the stated limits
+  ok(/^## The shared data folder — `~\/\.pdk\/dados`$/m.test(en) && flat(en).includes("dev-master-operator **never creates it** — without it, nothing is written") &&
+    flat(en).includes("a hash of the session's id — never the id") && flat(en).includes("**Never** a token, a key, a login, an e-mail or a conversation.") &&
+    flat(en).includes("**No signal when a wait starts.**") && flat(pt).includes("o dev-master-operator nunca a cria — sem ela, não escreve nada") &&
+    flat(pt).includes("Nunca tokens, chaves, logins, e-mails ou conversas."),
+    "README (EN + PT): the shared data folder — never created by this plugin, runs.json with the session's hash, never a secret; no signal when a wait starts");
   // the handover: both commands, the file, its self-ignoring folder, the paste line, the never-carried permission (EN + PT)
   const PASTE = "`Read .handoff/LATEST.md and take over: re-check its anchors before trusting it.`";
   ok(/^## The handover — `\/handoff` and `\/takeover`$/m.test(en) && en.includes("**`/handoff [note]`**") && en.includes("**`/takeover [path]`**") &&
@@ -228,11 +249,11 @@ H.main(() => {
     flat(pt).includes("**Ver uma execução sem a terminar:** num segundo terminal, na pasta do projeto, corre `dev-spec run report`") &&
     flat(pt).includes("Uma mensagem escrita na sessão — também o `/operate` — termina a execução."),
     "README (EN + PT): a running autopilot is looked at without ending it with `dev-spec run report` in a second terminal — a message in the session ends it");
-  ok(flat(en).includes("dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.60.0.") &&
-    pt.includes("verificado com o 1.60.0"),
-    "README (EN + PT): needs dev-spec-driven 1.47.0 or later — checked against 1.60.0");
+  ok(flat(en).includes("dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.61.0.") &&
+    pt.includes("verificado com o 1.61.0") && flat(en).includes("`/operate history` and the plan's time estimate need 1.61.0 or later."),
+    "README (EN + PT): needs dev-spec-driven 1.47.0 or later — checked against 1.61.0; history and the estimate need 1.61.0");
   // 1.2.0: /operate with words — the stop found in the plan (two fit: asked; none: listed), the line shown, never typed; 1.60.0 for it
-  ok(flat(en).includes("Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later.") &&
+  ok(flat(en).includes("Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later;") &&
     flat(en).includes("picks the ONE story or roadmap feature the words name (two fit: it asks which; none: it lists them)") &&
     flat(en).includes("Your words never reach a command: only the feature's name or the story's id the plan printed does.") &&
     en.includes("`/executeTask <feature> --autopilot until US-3`") && en.includes("`/executeTask --autopilot run until <feature>`") &&

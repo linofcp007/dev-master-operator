@@ -64,8 +64,8 @@ H.main(() => {
     // for Enter): with the grant on → the waiting toast; with no grant → silent
     const types = JSON.parse(fs.readFileSync(path.join(H.ROOT, "hooks", "hooks.json"), "utf8")).hooks.Notification[0].matcher.split("|");
     const seen = types.map((t) => [t, row((d) => H.writeGrant(d, SID), { raw: H.payload(SID, { notification_type: t }) }).calls, row(null, { raw: H.payload(SID, { notification_type: t }) }).calls]);
-    eq(seen, types.map((t) => [t, [[T.TITLE, T.WAITING.en]], []]),
-      `every type of the Notification matcher (${types.join(", ")}) with the grant on → the waiting toast; with no grant → silent`);
+    eq(seen, types.map((t) => [t, [[T.TITLE, t === "quota_auto_resume_fired" ? T.RESUMED.en : T.WAITING.en]], []]),
+      `every type of the Notification matcher (${types.join(", ")}) with the grant on → the waiting toast (quota_auto_resume_fired: the resumed one, 1.3.0); with no grant → silent`);
   }
   {
     const r = row((d) => { H.writeNotice(d, SID, "ended: done"); H.writeGrant(d, SID); });

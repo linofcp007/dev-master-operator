@@ -1,5 +1,41 @@
 # Changelog
 
+## [1.3.0] — 2026-12-22
+
+`/operate check`, `all`, `history` and `verify`; the bell's "resumed"; the shared data folder (`~/.pdk/dados`) other apps read —
+the PDK AI Hub publishes the accounts there, this plugin its runs and projects. Checked against dev-spec-driven 1.61.0.
+
+### Added
+- **`/operate check`** — can a run go on alone? `scripts/operate.js check` asks dev-spec's own `run plan --json` and `run report
+  --json`, git and the disk, and reads the shared folder's `accounts.json` / `capacity.json`: one item per line, ok / not ok /
+  unknown (never read as ok) — the queue, the watchdog, the approval guard, uncommitted files, a run with no end recorded, the free
+  disk, this account's time left against the plan's estimate; then its limits and the recommended account. It fixes nothing.
+- **`/operate all [folder]`** — every project two levels under a folder (never `node_modules` and the like, nor a dot folder;
+  bounded at 80 projects / 3000 entries): its features not done (dev-spec's `list --json`), its last run (`run report --json`),
+  its handover's next step. Written to `projects.json` where the shared data folder exists.
+- **`/operate history`** — dev-spec-driven 1.61.0's `run report --history`, shown as printed.
+- **`/operate verify [feature]`** — `dev-spec finish <feature> --run`, never `--write`: the project's checks, recorded; nothing
+  closed.
+- **The bell: "resumed".** The Notification matcher gains `quota_auto_resume_fired` — Claude Code going on by itself after a usage
+  limit; with an autopilot on it rings "The dev-spec autopilot goes on: Claude Code resumed this session after the usage limit."
+  (EN / PT / PT-BR / ES). The matcher is now `idle_prompt | permission_prompt | elicitation_dialog | elicitation_url_dialog |
+  agent_needs_input | quota_auto_resume_stale | quota_auto_resume_disabled | quota_auto_resume_fired`.
+- **The shared data folder** (`lib/data.js`): `~/.pdk/dados` or `DEV_MASTER_OPERATOR_DATA_DIR`, one JSON envelope per topic
+  (`schema`, `version`, `generatedAt`, `source`, `description`, `data`). Never created by this plugin; written atomically; a
+  file of another schema, a link or a file past 512 KB is left as it is. A run's end the bell shows adds one `runs.json` entry
+  (the project, the session's hash — never its id —, when, the notice; the last 50).
+
+### Changed
+- `/operate` with no words adds, after the two outputs shown as printed, two to five plain sentences on what waits for you and
+  the plan's estimate — never in their place.
+- The test runner points `DEV_MASTER_OPERATOR_DATA_DIR` at a folder that does not exist: a test never writes the user's folder.
+- A mutation pass of 14 mutants over the new code: 13 killed (one needed a new row: a file past the size bound, of its own
+  schema) and 1 equivalent (the record's own `fs`: the hook runs with none of the tests' stand-ins).
+
+### Stated
+- Claude Code fires no hook when a usage-limit wait starts, nor for a long turn (its hooks documentation): the bell rings when the
+  wait ends. Two runs ending in the same instant can lose one `runs.json` entry.
+
 ## [1.2.0] — 2026-12-22
 
 `/operate` with words: where the next run should stop, found in dev-spec-driven's own plan. Prose only — no hook, no engine, no

@@ -4,9 +4,11 @@
 /**
  * dev-master-operator — the bell (zero-dependency: Node core only). Wired from hooks/hooks.json twice: as Claude Code's Notification
  * hook on idle_prompt | permission_prompt | elicitation_dialog | elicitation_url_dialog | agent_needs_input | quota_auto_resume_stale
- * | quota_auto_resume_disabled (every documented wait: the types Claude Code's hooks documentation names for its waits for the user,
- * `quota_auto_resume_stale` included, and `quota_auto_resume_disabled` — Claude Code's usage-limit wait ending without a resume;
- * with the grant still on, both ring "waiting": the run stopped at a usage limit), and as an ASYNC Stop hook (a turn ended — the
+ * | quota_auto_resume_disabled | quota_auto_resume_fired (every documented wait: the types Claude Code's hooks documentation names
+ * for its waits for the user, `quota_auto_resume_stale` included, and `quota_auto_resume_disabled` — Claude Code's usage-limit wait
+ * ending without a resume; with the grant still on, both ring "waiting": the run stopped at a usage limit — and, 1.3.0,
+ * `quota_auto_resume_fired`, Claude Code going on by itself after a usage limit: with the grant on it rings "resumed"), and as an
+ * ASYNC Stop hook (a turn ended — the
  * hook runs in the background, never delays the turn). Any other event: silent. It reads two files
  * dev-spec-driven keeps for the payload's session in the OS temp folder — their NAMES only are shared (dev-spec-driven's
  * hooks/hook-utils.js sessionFlagFile: dev-spec-<kind>-<sha1(session id), 16 hex>.flag; tests/02-names.js pins both with a fixed
@@ -95,7 +97,7 @@ function grantStat(file, F, uid) {
 const sameGrant = (a, b) => a.ino === b.ino && a.mtimeMs === b.mtimeMs && a.size === b.size;
 
 // A Notification or Stop payload (its raw text) → always null: the hook never answers. Its one effect is a toast, through io.toast
-// (default: lib/toast.js — loaded only when a toast is due). io (the tests'): { fs, tmpdir, uid, locale, toast, sleep }.
+// (default: lib/toast.js — loaded only when a toast is due). io (the tests'): { fs, tmpdir, uid, locale, toast, sleep, env, dataDir, dataFs }.
 function decide(raw, io = {}) {
   let p;
   try { p = JSON.parse(raw || "{}"); } catch { return null; }
@@ -106,24 +108,37 @@ function decide(raw, io = {}) {
   const tmp = io.tmpdir || os.tmpdir();
   const uid = "uid" in io ? io.uid : typeof process.getuid === "function" ? process.getuid() : null;
   const show = (body) => (io.toast || require(path.join(__dirname, "..", "lib", "toast.js")).toast)(require(path.join(__dirname, "..", "lib", "text.js")).TITLE, body);
+  // 1.3.0: a run's end shown → also one entry of the shared data folder's runs.json (lib/data.js, loaded only here: where the folder
+  // exists — never created —, the project, the session's hash, the time and the text), through the real fs (io.dataFs: a test's) —
+  // never the flag files' fs. After the toast; silent on any trouble, like the rest.
+  const ring = (notice) => {
+    show(notice);
+    try { require(path.join(__dirname, "..", "lib", "data.js")).recordRunEnd({ project: p.cwd, sessionId: sid, text: notice }, { fs: io.dataFs, env: io.env, dir: io.dataDir }); } catch { /* a report */ }
+  };
   const end = flagFile("autopilot-end", sid, tmp), grant = flagFile("autopilot", sid, tmp);
   // The grant's look BEFORE the notice's: dev-spec writes the notice, then removes the grant — an end landing between the two looks
   // leaves the notice for the second one (the order the poll's last look keeps too). Still two lstats where nothing runs.
   const start = grantStat(grant, F, uid);
   const notice = takeNotice(end, F, uid);
-  if (notice) { show(notice); return null; }
+  if (notice) { ring(notice); return null; }
   if (!start) return null;
-  if (event === "Notification") { show(require(path.join(__dirname, "..", "lib", "text.js")).waiting(io.locale)); return null; }
+  // Notification with the grant on: Claude Code waits for the user ("waiting") — or, 1.3.0, it went on by itself after a usage
+  // limit (quota_auto_resume_fired: "resumed")
+  if (event === "Notification") {
+    const T = require(path.join(__dirname, "..", "lib", "text.js"));
+    show(p.notification_type === "quota_auto_resume_fired" ? T.resumed(io.locale) : T.waiting(io.locale));
+    return null;
+  }
   // Stop with the grant on: wait for dev-spec's outcome (the notice, the grant gone, or the grant rewritten), up to the cap
   const sleep = io.sleep || sleepSync;
   for (let i = 0; i < POLL_MAX; i++) {
     sleep(POLL_MS);
     const n = takeNotice(end, F, uid);
-    if (n) { show(n); return null; }
+    if (n) { ring(n); return null; }
     const now = grantStat(grant, F, uid);
     if (!now) {
       const last = takeNotice(end, F, uid); // written before the grant's removal: it may have come between the two looks
-      if (last) show(last);
+      if (last) ring(last);
       return null;
     }
     if (!sameGrant(now, start)) return null;

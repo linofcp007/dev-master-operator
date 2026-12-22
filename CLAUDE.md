@@ -7,7 +7,9 @@ A Claude Code plugin: a front door (`/operate`) and a bell (an async Stop hook a
 autopilot run, and a handover (`/handoff`, `/takeover`) between sessions, chats or models — with or without dev-spec-driven.
 **No engine.** The run — the grant, the push, the stops, the queue, the run record, the end notice — is dev-spec-driven's, and so
 is the spec state a handover points at; anything that needs an engine belongs there, behind its facade, never here. No MCP
-server, no agents, no settings of its own. The three commands are prose (instructions to the model); the hook is the only code.
+server, no agents, no settings of its own. The three commands are prose (instructions to the model); the code is the hook, its
+`lib/` and, 1.3.0, `scripts/operate.js` — /operate's `check` and `all`, which ask dev-spec's own CLI (by the path the model
+passes), git and the shared data folder, and print one JSON document the prose presents. It decides nothing dev-spec decides.
 
 ## Hard constraints (the owner's)
 - **No pull requests, no GitHub Actions, no hosted CI, no Dependabot / Renovate.** Branch locally, test locally (`npm test`,
@@ -22,6 +24,21 @@ server, no agents, no settings of its own. The three commands are prose (instruc
 - **The Bash tool eats backslashes** in heredocs and `node -e`: edit escape-bearing code (the PowerShell script's AppId, Windows
   paths) with the Edit / Write tools.
 - **Nothing leaves the machine.** `plugin.json` declares `"network": { "hosts": [] }`; the notifiers are the OS's own.
+
+## The shared data folder (1.3.0 — a contract with other apps, versioned by each file's `version`)
+`~/.pdk/dados` (or `DEV_MASTER_OPERATOR_DATA_DIR`): one JSON file per topic, each `{ schema: "pdk.<topic>", version: 1,
+generatedAt (UTC ISO), source, description, data }`, English field names. Another app creates the folder (the PDK AI Hub, with a
+LEIA-ME inside); this plugin **never creates it** (`lib/data.js existingDir`: a real folder, never a link) and writes only there:
+- `runs.json` (`pdk.runs`): `data.runs[]` `{ project, session (sha256 of the id, 16 hex — never the id), endedAt, text (≤ 1024) }`,
+  the last 50, newest last — by the hook, after the toast of a run's end (never for "waiting" / "resumed"), through the REAL fs
+  (`io.dataFs` in tests), silent on trouble.
+- `projects.json` (`pdk.projects`): `data { root, projects[] { folder, name, specs, features[], lastRun, handoff } }` — by
+  `operate.js all`.
+It reads `accounts.json` (`pdk.accounts`: `data.accounts[] { id, name, configDir, limits[] { kind, name, usedPercent, resetsAt } }`,
+`data.recommended`) and `capacity.json` (`pdk.capacity`: `data.accounts[] { id, hoursLeft }`), stale past 15 minutes. A file
+of another schema, past 512 KB, or a link is never replaced; a write is a `wx` temp file + rename. Never a token, key, login,
+e-mail or conversation text. Version 1 readers ignore keys they don't know: add keys freely, bump `version` only to change one.
+The test runner points `DEV_MASTER_OPERATOR_DATA_DIR` at a folder that does not exist — a test never writes the user's.
 
 ## The contract with dev-spec-driven (frozen — a change is a change in BOTH repositories)
 Two files in the OS temp folder, per Claude Code session, named by dev-spec-driven's `hooks/hook-utils.js` `sessionFlagFile(kind,
@@ -46,22 +63,25 @@ notifier may read.
 ```
 .claude-plugin/plugin.json      name, version, commands, network.hosts [] — NO hooks key, no mcpServers
 .claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
-commands/operate.md             /operate [words] — user-only prose: dev-spec run report, then run plan, shown as printed; words → run plan --until (1.2.0)
+commands/operate.md             /operate [words] — user-only prose: dev-spec run report, then run plan, shown as printed; words → run plan --until (1.2.0); check · all · history · verify (1.3.0)
 commands/handoff.md             /handoff [note] — user-only prose: read-only git → <main worktree>/.handoff/LATEST.md (git-ignored)
 commands/takeover.md            /takeover [path] — user-only prose: read the handover, re-check its anchors, never inherit a permission
-hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale|quota_auto_resume_disabled (10 s)
-hooks/notify-hook.js            decide(raw, io) — the grant looked at, then the notice: the notice, else the grant (Stop: wait for dev-spec's outcome; Notification: "waiting"), else nothing
+hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale|quota_auto_resume_disabled|quota_auto_resume_fired (10 s)
+hooks/notify-hook.js            decide(raw, io) — the grant looked at, then the notice: the notice (+ runs.json, 1.3.0), else the grant (Stop: wait for dev-spec's outcome; Notification: "waiting", or "resumed" on quota_auto_resume_fired), else nothing
 lib/toast.js                    the OS notifier: PowerShell WinRT toast / osascript / notify-send — absolute path, no shell
-lib/text.js                     the one sentence of its own ("waiting") in EN / PT / PT-BR / ES, by the machine's locale
+lib/text.js                     its two sentences ("waiting", "resumed") in EN / PT / PT-BR / ES, by the machine's locale
+lib/data.js                     the shared data folder: dataDir · existingDir · readDoc · writeDoc (atomic) · recordRunEnd (runs.json)
+scripts/operate.js              /operate check · all → one JSON document (dev-spec's CLI by its path, git, the data folder); all → projects.json
 scripts/test-runner.js          the suite: each tests/NN-<area>.js in its own hermetic process; last line `N passed, M failed`
 scripts/test-docker.js          the suite in Linux containers (local Docker, --network none, read-only mount)
-tests/                          01-hook · 02-names · 03-toast · 04-text · 05-process · 06-package · 07-prose (+ harness.js, fixtures/)
+tests/                          01-hook · 02-names · 03-toast · 04-text · 05-process · 06-package · 07-prose · 08-data (+ harness.js, fixtures/)
 ```
 
 ## The hook's rules
 - **Silent on any trouble, never an answer.** No stdout on any path, exit 0 always (a Notification hook can't block, an async Stop
   hook's output is never read; this one has nothing to tell Claude Code). Events: Notification and Stop; any other (or none named)
-  → silent with no file call.
+  → silent with no file call. A run's end shown also leaves one `runs.json` entry where the shared data folder exists (lib/data.js,
+  loaded only then).
 - **Cheap where nothing runs:** one sha1 per name and TWO lstats in a session where no autopilot ran, on either event — no wait;
   `lib/` loads only when a toast is due. `tests/01-hook.js` (in-process, an fs that counts) and `tests/05-process.js` (a spawned
   hook with a recorder preload: fs calls under its temp folder, modules loaded) hold the count — a count, never a time.
@@ -69,7 +89,10 @@ tests/                          01-hook · 02-names · 03-toast · 04-text · 05
   landing between the two looks is seen at the second (the poll's last look keeps the same order). Still two lstats.
 - **The Notification matcher** is every documented wait: the types Claude Code's hooks documentation names for its waits for the
   user, `quota_auto_resume_stale` included, and `quota_auto_resume_disabled` — Claude Code's usage-limit wait ending without a
-  resume; with the grant still on, both ring "waiting": the run stopped at a usage limit. An exact list (letters, `_` and `|`;
+  resume; with the grant still on, both ring "waiting": the run stopped at a usage limit. And (1.3.0) `quota_auto_resume_fired` —
+  Claude Code going on by itself after a usage limit, no wait —: with the grant on it rings "resumed" (lib/text.js RESUMED). Claude
+  Code fires nothing when a usage-limit wait STARTS, nor for a turn running long (its hooks documentation, 2026-12-22): a run stuck
+  without progress is dev-spec's to end (its stall and no-progress ends ring the notice). An exact list (letters, `_` and `|`;
   `tests/06-package.js`).
 - **The Stop's wait** (the grant on, no notice at the start): a look every `POLL_MS` (250), at most `POLL_MAX` (48 — 12 s, past
   dev-spec's own 10 s Stop hook; `tests/06-package.js` holds that relation). Claude Code does not enforce an async hook's
