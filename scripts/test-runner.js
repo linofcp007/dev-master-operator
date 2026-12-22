@@ -8,7 +8,9 @@
  * Every tests/NN-<area>.js file runs in its OWN process, hermetic: a fresh, empty temp folder as its working folder AND as its
  * TMP / TEMP / TMPDIR (os.tmpdir() — the folder where the hook names dev-spec's files — is that folder, so a test never sees a real
  * session's notice), and none of the shell's variables that steer Claude Code, dev-spec, this plugin or Node (CLAUDE_*, CLAUDECODE,
- * DEV_SPEC_*, SPEC_PROJECT_DIR, DEV_MASTER_OPERATOR_*, NODE_OPTIONS and Node's other loader variables). A file prints `  ok - …`,
+ * DEV_SPEC_*, SPEC_PROJECT_DIR, DEV_MASTER_OPERATOR_*, NODE_OPTIONS and Node's other loader variables) — but the shared data folder
+ * (1.3.0), DEV_MASTER_OPERATOR_DATA_DIR, set to a folder inside the temp one that does not exist: a test never writes the user's
+ * ~/.pdk/dados (a test that wants the folder makes one and names it). A file prints `  ok - …`,
  * `  FAIL - …` and `  skip - …` lines and, LAST, `N passed, M failed` (tests/harness.js done()). The runner prints every file's
  * output in file order, then ONE total — the LAST line, `N passed, M failed` (scripts/test-docker.js reads it). A file that dies, hangs
  * past FILE_TIMEOUT_MS or ends without its total fails the suite.
@@ -74,7 +76,7 @@ const matches = (file, token) => {
 function hermeticEnv(tmp) {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) if (!RE_STEERING_ENV.test(k)) env[k] = v;
-  return { ...env, TMP: tmp, TEMP: tmp, TMPDIR: tmp };
+  return { ...env, TMP: tmp, TEMP: tmp, TMPDIR: tmp, DEV_MASTER_OPERATOR_DATA_DIR: path.join(tmp, "no-data-folder") };
 }
 function killTree(kid) {
   try {

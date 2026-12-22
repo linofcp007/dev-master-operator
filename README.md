@@ -10,8 +10,10 @@ approved, one at a time, while you are away. dev-master-operator adds two small 
 - **The front door — `/operate`.** Shows the last run's report and the plan for the next one, both printed by dev-spec-driven's
   own CLI (`dev-spec run report`, `dev-spec run plan`), with the line that starts a run. With words — `/operate until the
   Google login works` — it finds that story or roadmap feature and shows the line that runs up to it. The line stays yours to type.
+  `/operate check`, `all`, `history` and `verify` answer the rest: can a run go on alone tonight, where every project stands,
+  how the past runs went, do a feature's checks pass.
 - **The bell — a desktop notification.** When a run ends, or while an autopilot is on and Claude Code waits for you, a
-  notification on this machine says so, in dev-spec's own words.
+  notification on this machine says so, in dev-spec's own words — and when Claude Code goes on by itself after a usage limit.
 
 And one for any work, with or without dev-spec-driven:
 
@@ -25,8 +27,9 @@ work are dev-spec-driven's. It never approves, signs off, merges or pushes anyth
 ## Requirements
 
 - Claude Code 2.1.139 or later (the hook is in exec form) — dev-spec-driven's autopilot needs 2.1.163 or later.
-- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.60.0.
-  Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later.
+- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.61.0.
+  Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later; `/operate history` and the
+  plan's time estimate need 1.61.0 or later.
   Without it, `/operate` says so; `/handoff` and `/takeover` work without it.
 - `node` on PATH (Claude Code starts the hook with it, as it does dev-spec-driven's).
 
@@ -63,6 +66,40 @@ On Claude Code 2.1.275 or later, one step: `/plugin install dev-master-operator 
 install, `node "<dev-spec-driven's plugin folder>/cli/dev-spec.js" run report` (the runnable line dev-spec-driven's MCP server
 names). It only reads the run's record, which grows as each feature ends: the features that ended so far, and each one's next step
 now. A message typed in the session — `/operate` too — ends the run.
+
+## `/operate check`, `all`, `history`, `verify`
+
+The first word after `/operate` can choose something else to show (any other words name a stop, as above):
+
+- **`/operate check`** — can a run go on alone tonight? One line per item, each ok, not ok or unknown (unknown is never read as
+  ok): features queued, the retry watchdog in this environment, the approval guard's level, files git has not committed, a run
+  with no end recorded (it may still be on in another session), the free disk — and, when the shared data folder holds them (see
+  below), this account's usage limits and the time it has left against the plan's estimate. It fixes nothing; it says what needs
+  you before you leave.
+- **`/operate all [folder]`** — every project under a folder (the one that holds this project's, by default; two levels down,
+  bounded): each one's features not done, its last run and its handover's next step. Written to `projects.json` when the shared
+  data folder exists.
+- **`/operate history`** — `dev-spec run report --history`: the last runs on this project, newest first, and the pace (minutes per
+  task ticked) the plan's estimate uses.
+- **`/operate verify [feature]`** — `dev-spec finish <feature> --run`, never with `--write`: the checks the project set, run and
+  recorded; nothing merged or closed.
+
+`check` and `all` run this plugin's script (`scripts/operate.js`, Node core only), which asks dev-spec-driven's own CLI and reads
+git — it writes nothing in a project.
+
+## The shared data folder — `~/.pdk/dados`
+
+One local folder where tools on this machine leave what others may read — one JSON file per topic, each in the same envelope:
+`{ "schema": "pdk.<topic>", "version": 1, "generatedAt": "<UTC>", "source": "<tool and version>", "description": "…", "data": {…} }`.
+Another app (the PDK AI Hub, or any other you use later) creates the folder and publishes the accounts, their limits and the
+capacity; dev-master-operator **never creates it** — without it, nothing is written — and reads only those files.
+
+- **What it writes there:** `runs.json` — each run's end the bell showed (the project's folder, a hash of the session's id — never
+  the id —, when, dev-spec's end notice), the last 50; `projects.json` — what `/operate all` found.
+- **What it reads:** `accounts.json` and `capacity.json` (for `/operate check`), when they are under 15 minutes old.
+- **Never** a token, a key, a login, an e-mail or a conversation. Each write is atomic (a reader sees the old file or the new one),
+  and a file there of another schema is left as it is.
+- **Another folder:** set `DEV_MASTER_OPERATOR_DATA_DIR`.
 
 ## Waking after a usage limit — the per-launch watchdog line
 
@@ -119,6 +156,8 @@ The full list is dev-spec-driven's:
   reset, or about a minute of idle in a terminal):
   "The dev-spec autopilot is on in this Claude Code session, and Claude Code is waiting for you." — in your system's language
   (English, Portuguese, Spanish). The same moments also show an end notice the Stop hook did not reach in time.
+- **When Claude Code goes on after a usage limit** by itself, with an autopilot on: "The dev-spec autopilot goes on: Claude Code
+  resumed this session after the usage limit."
 - **What it relies on.** Two files dev-spec-driven keeps per session in the OS temp folder: the autopilot's grant (while it is on)
   and the end notice (its text, at most 1 KB). dev-spec-driven writes the end notice **before** it removes the grant, rewrites the
   grant when the run goes on, and removes the session's end notice whenever you type in that session. The operator reads the
@@ -181,6 +220,12 @@ A new chat, a new session, another model or another tool starts blind. Two comma
   while a task is scheduled in the session; auto-continue at a usage limit ends a run; a feature never runs in the same run as a
   feature it depends on; features on another feature's branch wait for you; the run record is the last run's, git-ignored, a
   report — not evidence.
+- **No signal when a wait starts.** Claude Code fires no hook when a usage-limit wait begins, nor for a turn that runs long
+  (its hooks documentation): the bell rings when the wait ends — resumed, given up or waiting for your Enter — not when it starts.
+  A run stuck without progress is dev-spec-driven's to end (its stall and no-progress stops ring the end notice).
+- **`runs.json` between two sessions.** Two runs that end in the same instant both read the file, then write it: one of the two
+  entries can be lost (the toasts still ring).
+- **`/operate check`'s time left** is the other app's estimate, against dev-spec's estimate from past runs — both guesses.
 - **A handover is the old session's word.** `/takeover` re-checks what git and dev-spec-driven can answer; the rest — the
   decisions, what is left, the next step — is what the old session wrote: context, never proof or permission. It is written by the
   model following `/handoff`'s rules, not by code: nothing checks it mechanically. One `LATEST.md` per repository: a later
@@ -194,8 +239,8 @@ A new chat, a new session, another model or another tool starts blind. Two comma
 ```
 
 It changes no settings. The only files it writes are the handovers you ask for — `.handoff/` in your projects, git-ignored:
-delete the folder when you no longer need it. The only others it touches are dev-spec's end notices in the OS temp folder,
-deleted once shown.
+delete the folder when you no longer need it — and, only where the shared data folder exists, its `runs.json` and
+`projects.json` there. The only others it touches are dev-spec's end notices in the OS temp folder, deleted once shown.
 
 ## Development
 
@@ -210,7 +255,7 @@ MIT — see [LICENSE](LICENSE).
 
 O dev-master-operator é uma porta de entrada e uma campainha para a execução em piloto automático do
 [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code, e uma passagem de testemunho entre sessões,
-chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.60.0; parar numa história ou numa feature, com o `/operate` seguido de palavras, precisa do 1.60.0) para o `/operate` e a campainha; o
+chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.61.0; parar numa história ou numa feature, com o `/operate` seguido de palavras, precisa do 1.60.0; o `/operate history` e a estimativa de tempo do plano, do 1.61.0) para o `/operate` e a campainha; o
 `/handoff` e o `/takeover` funcionam sem ele. O dev-spec-driven 1.47.0 consegue percorrer o roadmap de um projeto sem ninguém a
 ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask
 ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
@@ -222,7 +267,14 @@ terceira para qualquer trabalho:
   com Google funcionar`, `/operate US-3` — encontra essa história ou feature do roadmap no plano (se duas servirem, pergunta qual)
   e mostra a linha que corre até lá. Essa linha és tu que a escreves: o
   `/operate` nunca a escreve, nunca a agenda e nunca abre um processo do Claude Code com ela. Escrever o `/operate` (ou qualquer
-  mensagem) termina uma execução em curso.
+  mensagem) termina uma execução em curso. A primeira palavra pode escolher outra coisa: `/operate check` (pode uma execução
+  continuar sozinha esta noite? — cada ponto ok, não ok ou desconhecido, e desconhecido nunca conta como ok: features na fila,
+  watchdog, nível do guarda de aprovações, ficheiros por fazer commit, uma execução sem fim registado, disco livre e, com a pasta de
+  dados partilhada, os limites desta conta e o tempo que lhe resta contra a estimativa do plano; não corrige nada),
+  `/operate all [pasta]` (todos os projetos de uma pasta, dois níveis abaixo: features por acabar, última execução, próximo
+  passo da passagem de testemunho), `/operate history` (as últimas execuções e o ritmo, do `dev-spec run report --history`) e
+  `/operate verify [feature]` (`dev-spec finish <feature> --run`, nunca com `--write`: corre as verificações do projeto, não
+  fecha nada).
 - **A campainha** — uma notificação no ambiente de trabalho deste computador quando uma execução termina (o aviso de fim do
   dev-spec, nas palavras dele, na língua do projeto numa execução e na da feature numa só feature) ou enquanto o piloto
   automático está ligado e o Claude Code está à tua espera (em português, inglês ou espanhol, conforme o idioma do sistema). O fim
@@ -231,7 +283,15 @@ terceira para qualquer trabalho:
   ordem do dev-spec-driven: o aviso de fim é escrito ANTES de a concessão do piloto automático ser removida, a concessão é
   reescrita quando a execução continua, e o aviso é apagado sempre que escreves nessa sessão. Windows: a notificação do Windows
   PowerShell, sem módulos nem ficheiros de script; macOS: `osascript`; Linux: `notify-send`. Nada sai deste computador: sem
-  serviço, sem conta, sem rede.
+  serviço, sem conta, sem rede. Também toca quando o Claude Code continua sozinho depois de um limite de utilização, com o piloto
+  automático ligado ("O dev-spec autopilot continua: o Claude Code retomou esta sessão depois do limite de uso.").
+- **A pasta de dados partilhada — `~/.pdk/dados`** — uma pasta local onde as ferramentas deste computador deixam o que outras
+  podem ler: um ficheiro JSON por tema, todos no mesmo envelope (`schema`, `version`, `generatedAt` em UTC, `source`,
+  `description`, `data`). Quem a cria é outra aplicação (o PDK AI Hub, ou outra que venhas a usar), que publica as contas, os
+  limites e a capacidade; o dev-master-operator nunca a cria — sem ela, não escreve nada. Lá escreve o `runs.json` (cada fim de
+  execução que a campainha mostrou: a pasta do projeto, um hash do id da sessão — nunca o id —, quando, e o aviso do dev-spec; os
+  últimos 50) e o `projects.json` (o que o `/operate all` encontrou); lê o `accounts.json` e o `capacity.json` com menos de 15
+  minutos. Nunca tokens, chaves, logins, e-mails ou conversas. Outra pasta: `DEV_MASTER_OPERATOR_DATA_DIR`.
 - **A passagem de testemunho — `/handoff` e `/takeover`** — antes de mudares de chat, de sessão ou de modelo, o
   `/handoff [nota]` lê o git só com comandos de leitura (branch, HEAD, ficheiros alterados, worktrees, commits por enviar, número
   de stashes) e escreve `.handoff/LATEST.md` na worktree principal: o que é, onde está, o que falta, UM próximo passo, as tuas
@@ -281,10 +341,14 @@ da própria execução (um processo novo do Claude Code que o agente abra parece
 pelo agente atravessa checkpoints sem soltar nenhum gate) são os do dev-spec-driven, descritos na documentação dele. Uma
 passagem de testemunho é a palavra da sessão antiga: o `/takeover` volta a verificar o que o git e o dev-spec-driven sabem
 responder; o resto (decisões, o que falta, o próximo passo) é contexto, nunca prova nem permissão — escrito pelo modelo segundo as
-regras do `/handoff`, sem código que o verifique.
+regras do `/handoff`, sem código que o verifique. O Claude Code não dispara nenhum hook quando começa uma espera por um limite
+de utilização, nem num turno que se arrasta (documentação dele): a campainha toca quando a espera acaba, não quando começa. Duas
+execuções que acabem no mesmo instante podem perder uma das duas entradas do `runs.json` (as notificações tocam na mesma). O
+tempo que resta, no `/operate check`, é a estimativa da outra aplicação contra a do dev-spec — duas estimativas.
 
 **Desinstalar:** `/plugin uninstall dev-master-operator@dev-master-operator-marketplace` e
 `/plugin marketplace remove dev-master-operator-marketplace`. Não muda definições; os únicos ficheiros que escreve são as
-passagens de testemunho que pedes (`.handoff/` nos teus projetos, fora do git — apaga a pasta quando já não precisares dela).
+passagens de testemunho que pedes (`.handoff/` nos teus projetos, fora do git — apaga a pasta quando já não precisares dela) e,
+só onde a pasta de dados partilhada existe, o `runs.json` e o `projects.json` dela.
 
 Testes locais, sem CI: `npm test` e `npm run test:docker`.
