@@ -28,7 +28,9 @@ const ALL_CALL_TIMEOUT_MS = 30000; // one dev-spec call of `all` (two per projec
 const VISIT_MAX = 3000; // folder entries `all` looks at
 const PROJECTS_MAX = 80; // projects `all` reports
 const SKIP = new Set(["node_modules", "dist", "build", "target", "vendor", "out", "coverage", "__pycache__"]);
-const DATA_MAX_AGE_MS = 15 * 60 * 1000; // the accounts' data older than this is stale (the publisher refreshes about every minute)
+// the accounts' data older than this is stale — for a file that does not say so itself (`staleAfter`): twice the 15 minutes the PDK AI
+// Hub's tray icon leaves between two reads with its window closed (every minute only with it open), and a margin
+const DATA_MAX_AGE_MS = 35 * 60 * 1000;
 const DISK_MIN_BYTES = 2 * 1024 ** 3; // a night run wants this much free space
 const NEXT_MAX = 400; // characters of a handover's next step kept
 

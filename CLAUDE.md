@@ -27,7 +27,7 @@ passes), git and the shared data folder, and print one JSON document the prose p
 
 ## The shared data folder (1.3.0 — a contract with other apps, versioned by each file's `version`)
 `~/.pdk/dados` (or `DEV_MASTER_OPERATOR_DATA_DIR`): one JSON file per topic, each `{ schema: "pdk.<topic>", version: 1,
-generatedAt (UTC ISO), source, description, data }`, English field names. Another app creates the folder (the PDK AI Hub, with a
+generatedAt (UTC ISO), staleAfter (UTC ISO, optional — 1.3.1), source, description, data }`, English field names. Another app creates the folder (the PDK AI Hub, with a
 LEIA-ME inside); this plugin **never creates it** (`lib/data.js existingDir`: a real folder, never a link) and writes only there:
 - `runs.json` (`pdk.runs`): `data.runs[]` `{ project, session (sha256 of the id, 16 hex — never the id), endedAt, text (≤ 1024) }`,
   the last 50, newest last — by the hook, after the toast of a run's end (never for "waiting" / "resumed"), through the REAL fs
@@ -35,7 +35,11 @@ LEIA-ME inside); this plugin **never creates it** (`lib/data.js existingDir`: a 
 - `projects.json` (`pdk.projects`): `data { root, projects[] { folder, name, specs, features[], lastRun, handoff } }` — by
   `operate.js all`.
 It reads `accounts.json` (`pdk.accounts`: `data.accounts[] { id, name, configDir, limits[] { kind, name, usedPercent, resetsAt } }`,
-`data.recommended`) and `capacity.json` (`pdk.capacity`: `data.accounts[] { id, hoursLeft }`), stale past 15 minutes. A file
+`data.recommended`) and `capacity.json` (`pdk.capacity`: `data.accounts[] { id, hoursLeft }`), stale past the file's own
+`staleAfter` (believed when after `generatedAt` and within 24 h of it) — else past 35 minutes: the PDK AI Hub's tray icon reads once
+in 15 minutes with its window closed (its setting: 5 to 60), so a fixed 15 called good data old in every cycle (1.3.0). `runs.json` is
+read, added to and written under `runs.json.lock` (`withLock`: a `wx` file with a token; one older than 10 s is removed; after 2 s
+the record is written without it), and a rename Windows refuses (EPERM / EACCES / EBUSY: open elsewhere) is tried 8 times. A file
 of another schema, past 512 KB, or a link is never replaced; a write is a `wx` temp file + rename. Never a token, key, login,
 e-mail or conversation text. Version 1 readers ignore keys they don't know: add keys freely, bump `version` only to change one.
 The test runner points `DEV_MASTER_OPERATOR_DATA_DIR` at a folder that does not exist — a test never writes the user's.

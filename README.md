@@ -96,7 +96,8 @@ capacity; dev-master-operator **never creates it** — without it, nothing is wr
 
 - **What it writes there:** `runs.json` — each run's end the bell showed (the project's folder, a hash of the session's id — never
   the id —, when, dev-spec's end notice), the last 50; `projects.json` — what `/operate all` found.
-- **What it reads:** `accounts.json` and `capacity.json` (for `/operate check`), when they are under 15 minutes old.
+- **What it reads:** `accounts.json` and `capacity.json` (for `/operate check`), until the time each one says it is good for
+  (`staleAfter`) — or, without one, for 35 minutes.
 - **Never** a token, a key, a login, an e-mail or a conversation. Each write is atomic (a reader sees the old file or the new one),
   and a file there of another schema is left as it is.
 - **Another folder:** set `DEV_MASTER_OPERATOR_DATA_DIR`.
@@ -223,8 +224,8 @@ A new chat, a new session, another model or another tool starts blind. Two comma
 - **No signal when a wait starts.** Claude Code fires no hook when a usage-limit wait begins, nor for a turn that runs long
   (its hooks documentation): the bell rings when the wait ends — resumed, given up or waiting for your Enter — not when it starts.
   A run stuck without progress is dev-spec-driven's to end (its stall and no-progress stops ring the end notice).
-- **`runs.json` between two sessions.** Two runs that end in the same instant both read the file, then write it: one of the two
-  entries can be lost (the toasts still ring).
+- **`runs.json` between two sessions.** Two runs that end in the same instant take turns (a short lock beside the file). An entry
+  can still be lost if another process keeps that lock, or the file open, for more than about two seconds (the toasts still ring).
 - **`/operate check`'s time left** is the other app's estimate, against dev-spec's estimate from past runs — both guesses.
 - **A handover is the old session's word.** `/takeover` re-checks what git and dev-spec-driven can answer; the rest — the
   decisions, what is left, the next step — is what the old session wrote: context, never proof or permission. It is written by the
@@ -290,8 +291,8 @@ terceira para qualquer trabalho:
   `description`, `data`). Quem a cria é outra aplicação (o PDK AI Hub, ou outra que venhas a usar), que publica as contas, os
   limites e a capacidade; o dev-master-operator nunca a cria — sem ela, não escreve nada. Lá escreve o `runs.json` (cada fim de
   execução que a campainha mostrou: a pasta do projeto, um hash do id da sessão — nunca o id —, quando, e o aviso do dev-spec; os
-  últimos 50) e o `projects.json` (o que o `/operate all` encontrou); lê o `accounts.json` e o `capacity.json` com menos de 15
-  minutos. Nunca tokens, chaves, logins, e-mails ou conversas. Outra pasta: `DEV_MASTER_OPERATOR_DATA_DIR`.
+  últimos 50) e o `projects.json` (o que o `/operate all` encontrou); lê o `accounts.json` e o `capacity.json` até à hora que cada
+  um diz (`staleAfter`) ou, sem ela, durante 35 minutos. Nunca tokens, chaves, logins, e-mails ou conversas. Outra pasta: `DEV_MASTER_OPERATOR_DATA_DIR`.
 - **A passagem de testemunho — `/handoff` e `/takeover`** — antes de mudares de chat, de sessão ou de modelo, o
   `/handoff [nota]` lê o git só com comandos de leitura (branch, HEAD, ficheiros alterados, worktrees, commits por enviar, número
   de stashes) e escreve `.handoff/LATEST.md` na worktree principal: o que é, onde está, o que falta, UM próximo passo, as tuas
@@ -343,8 +344,8 @@ passagem de testemunho é a palavra da sessão antiga: o `/takeover` volta a ver
 responder; o resto (decisões, o que falta, o próximo passo) é contexto, nunca prova nem permissão — escrito pelo modelo segundo as
 regras do `/handoff`, sem código que o verifique. O Claude Code não dispara nenhum hook quando começa uma espera por um limite
 de utilização, nem num turno que se arrasta (documentação dele): a campainha toca quando a espera acaba, não quando começa. Duas
-execuções que acabem no mesmo instante podem perder uma das duas entradas do `runs.json` (as notificações tocam na mesma). O
-tempo que resta, no `/operate check`, é a estimativa da outra aplicação contra a do dev-spec — duas estimativas.
+execuções que acabem no mesmo instante escrevem no `runs.json` uma de cada vez; uma entrada só se pode perder se outro programa
+prender o ficheiro mais de cerca de dois segundos (as notificações tocam na mesma). O tempo que resta, no `/operate check`, é a estimativa da outra aplicação contra a do dev-spec — duas estimativas.
 
 **Desinstalar:** `/plugin uninstall dev-master-operator@dev-master-operator-marketplace` e
 `/plugin marketplace remove dev-master-operator-marketplace`. Não muda definições; os únicos ficheiros que escreve são as

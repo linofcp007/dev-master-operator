@@ -51,6 +51,13 @@ const linkOk = (() => { const d = H.tmpDir("ln-"); try { fs.symlinkSync(d, path.
   ok(rd(String.fromCharCode(0xfeff) + envelope("pdk.accounts", {})) !== null, "readDoc: a leading byte-order mark is read past (PowerShell 5 writes one)");
   eq([rd(envelope("pdk.accounts", {}, new Date(NOW - 120000).toISOString()), { now: NOW, maxAgeMs: 60000 }).stale, rd(envelope("pdk.accounts", {}, "yesterday"), { now: NOW }).stale],
     [true, true], "readDoc: older than maxAgeMs → stale; no readable generatedAt → stale");
+  // 1.3.1: the file's own staleAfter decides, both ways; one that cannot be right falls back to maxAgeMs
+  const until = (after, age) => rd(JSON.stringify({ schema: "pdk.accounts", version: 1, generatedAt: new Date(NOW - age).toISOString(), staleAfter: after, data: {} }), { now: NOW, maxAgeMs: 60000 }).stale;
+  const at = (ms) => new Date(NOW + ms).toISOString();
+  eq([until(at(1000), 3600000), until(at(-1), 30000), until(at(0), 3600000)], [false, true, false],
+    "readDoc: before its staleAfter → not stale, however old; past it → stale, however new");
+  eq([until("soon", 120000), until("soon", 30000), until(null, 120000), until(at(-60000), 30000), until(at(25 * 3600000), 120000), until(at(23 * 3600000), 120000)], [true, false, true, false, true, false],
+    "readDoc: a staleAfter not a date, before generatedAt or over 24 h past it is not believed → maxAgeMs");
   fs.writeFileSync(f, " ".repeat(D.READ_MAX + 1));
   eq(D.readDoc(f, "pdk.accounts"), null, "readDoc: a file past READ_MAX → null (never read)");
   eq(D.readDoc(path.join(d, "none.json"), "pdk.accounts"), null, "readDoc: no file → null");
@@ -102,6 +109,58 @@ const linkOk = (() => { const d = H.tmpDir("ln-"); try { fs.symlinkSync(d, path.
   const o = H.tmpDir("ro-");
   fs.writeFileSync(path.join(o, "runs.json"), envelope("someone.else", { keep: 1 }));
   ok(D.recordRunEnd({ project: "p", sessionId: SID, text: "t" }, { dir: o }) === false && read(path.join(o, "runs.json")).data.keep === 1, "recordRunEnd: a runs.json of another schema is left as it was");
+}
+
+// ---- two runs ending at once (1.3.1): the lock, and a file another program holds open -------------------------------------------------
+{
+  const rec = (dir, project, opts = {}) => D.recordRunEnd({ project, sessionId: SID, text: "t" }, { dir, ...opts });
+  const names = (dir) => read(path.join(dir, "runs.json")).data.runs.map((r) => r.project);
+  // 8 real processes, let go together, 5 records each
+  const d = H.tmpDir("lk-");
+  const w = H.tmpDir("lw-");
+  fs.writeFileSync(path.join(w, "child.js"), [
+    '"use strict";',
+    'const fs = require("fs"); const [lib, dir, id, go] = process.argv.slice(2); const D = require(lib);',
+    'process.stdout.write("ready"); while (!fs.existsSync(go)) { /* all start together */ }',
+    'for (let i = 0; i < 5; i++) D.recordRunEnd({ project: id + "-" + i, sessionId: id, text: "t" }, { dir });',
+  ].join("\n"));
+  fs.writeFileSync(path.join(w, "driver.js"), [
+    '"use strict";',
+    'const cp = require("child_process"); const [lib, dir, go] = process.argv.slice(2); let ready = 0;',
+    'for (let k = 0; k < 8; k++) { const c = cp.spawn(process.execPath, [require("path").join(__dirname, "child.js"), lib, dir, "p" + k, go], { windowsHide: true });',
+    '  c.stdout.on("data", () => { if (++ready === 8) require("fs").writeFileSync(go, ""); }); }',
+  ].join("\n"));
+  const r = spawnSync(process.execPath, [path.join(w, "driver.js"), path.join(H.ROOT, "lib", "data.js"), d, path.join(w, "go")], { encoding: "utf8", windowsHide: true, timeout: 60000 });
+  const got = names(d);
+  eq([r.status, got.length, new Set(got).size], [0, 40, 40], "8 processes recording 5 ends each at once → the 40 entries, none lost");
+  eq(fs.readdirSync(d), ["runs.json"], "…no lock and no temp file left");
+  // a lock left by a process that died is removed; one held by another process is waited for, then written past, and left to it
+  const lock = path.join(d, "runs.json.lock");
+  let slept = 0;
+  const sleep = (ms) => { slept += ms; };
+  fs.writeFileSync(lock, "dead");
+  const old = new Date(Date.now() - D.LOCK_OLD_MS - 5000);
+  fs.utimesSync(lock, old, old);
+  ok(rec(d, "after-dead", { sleep }) && names(d).pop() === "after-dead" && !H.exists(lock) && slept === 0, "a lock older than LOCK_OLD_MS → removed at once, the record written");
+  fs.writeFileSync(lock, "other");
+  ok(rec(d, "past-held", { sleep }) && names(d).pop() === "past-held" && slept >= 1900 && slept <= 2100 && fs.readFileSync(lock, "utf8") === "other",
+    "a lock held by another → about 2 s waited, then written all the same; its lock is left to it");
+  fs.unlinkSync(lock);
+  slept = 0;
+  let freed = false;
+  ok((fs.writeFileSync(lock, "other"), rec(d, "freed", { sleep: (ms) => { slept += ms; if (!freed) { freed = true; fs.unlinkSync(lock); } } })) && slept === 25 && !H.exists(lock), "a lock let go → taken at the next look, and removed after");
+  // our lock taken over while we wrote (we took longer than LOCK_OLD_MS): the one there now is another's, never removed
+  const over = { ...fs, renameSync: (a, b) => { fs.writeFileSync(lock, "taken over"); fs.renameSync(a, b); } };
+  ok(rec(d, "slow", { sleep, fs: over }) && fs.readFileSync(lock, "utf8") === "taken over", "a lock another took over while this one wrote → left to it");
+  fs.unlinkSync(lock);
+  // the rename refused because a program has the file open (Windows): tried again, a few times
+  const busy = (n, code) => { let left = n; return { ...fs, renameSync: (a, b) => { if (left-- > 0) throw Object.assign(new Error(code), { code }); fs.renameSync(a, b); } }; };
+  ok(rec(d, "busy", { sleep, fs: busy(3, "EPERM") }) && names(d).pop() === "busy", "a rename refused while the file is open elsewhere → tried again, written");
+  slept = 0;
+  eq([rec(d, "never", { sleep, fs: busy(99, "EBUSY") }), names(d).includes("never"), slept, fs.readdirSync(d)], [false, false, 700, ["runs.json"]],
+    "…a bounded number of times (0.7 s in all); the old file and no temp file left");
+  slept = 0;
+  eq([rec(d, "other", { sleep, fs: busy(1, "EXDEV") }), slept], [false, 0], "…for a busy file only: another error is not tried again");
 }
 
 // ---- the bell: the record, and the "resumed" toast ---------------------------------------------------------------------------------
@@ -181,9 +240,16 @@ function fakeCli(answers) {
     "check: no dev-spec CLI and no data → dev-spec not ok, every other item unknown (never ok)");
   ok(none.account === null && none.data.dir === null, "…no account, no data folder");
   // old data: capacity unknown, stale said
-  fs.writeFileSync(path.join(dd, "capacity.json"), envelope("pdk.capacity", { accounts: [{ id: "c2", hoursLeft: 9 }] }, new Date(Date.now() - 3600000).toISOString()));
-  const old = OP.check({ flags: { "dev-spec": cli, project: proj }, pos: [] }, env);
-  ok(old.items.find((i) => i.id === "capacity").ok === null && old.data.stale === true, "check: the capacity older than 15 minutes → unknown, data.stale");
+  const capAt = (ageMin, more) => {
+    const e = { ...JSON.parse(envelope("pdk.capacity", { accounts: [{ id: "c2", hoursLeft: 9 }] }, new Date(Date.now() - ageMin * 60000).toISOString())), ...more };
+    fs.writeFileSync(path.join(dd, "capacity.json"), JSON.stringify(e));
+    const r = OP.check({ flags: { "dev-spec": cli, project: proj }, pos: [] }, env);
+    return [r.items.find((i) => i.id === "capacity").ok, r.data.stale];
+  };
+  eq([capAt(36), capAt(17)], [[null, true], [true, false]],
+    "check: the capacity older than 35 minutes → unknown, data.stale; 17 minutes (the publisher's window closed: one read in 15) → read");
+  eq([capAt(90, { staleAfter: new Date(Date.now() + 60000).toISOString() }), capAt(2, { staleAfter: new Date(Date.now() - 1000).toISOString() })], [[true, false], [null, true]],
+    "check: the file's own staleAfter decides (a publisher that writes once an hour)");
 }
 {
   // all: the projects under a folder (itself, two levels), their features, last run and handover; projects.json where the folder exists
