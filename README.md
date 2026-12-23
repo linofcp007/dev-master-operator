@@ -27,7 +27,7 @@ work are dev-spec-driven's. It never approves, signs off, merges or pushes anyth
 ## Requirements
 
 - Claude Code 2.1.139 or later (the hook is in exec form) — dev-spec-driven's autopilot needs 2.1.163 or later.
-- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.61.0.
+- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.63.0.
   Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later; `/operate history` and the
   plan's time estimate need 1.61.0 or later.
   Without it, `/operate` says so; `/handoff` and `/takeover` work without it.
@@ -256,7 +256,7 @@ MIT — see [LICENSE](LICENSE).
 
 O dev-master-operator é uma porta de entrada e uma campainha para a execução em piloto automático do
 [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code, e uma passagem de testemunho entre sessões,
-chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.61.0; parar numa história ou numa feature, com o `/operate` seguido de palavras, precisa do 1.60.0; o `/operate history` e a estimativa de tempo do plano, do 1.61.0) para o `/operate` e a campainha; o
+chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.63.0; parar numa história ou numa feature, com o `/operate` seguido de palavras, precisa do 1.60.0; o `/operate history` e a estimativa de tempo do plano, do 1.61.0) para o `/operate` e a campainha; o
 `/handoff` e o `/takeover` funcionam sem ele. O dev-spec-driven 1.47.0 consegue percorrer o roadmap de um projeto sem ninguém a
 ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask
 ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta

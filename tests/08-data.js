@@ -51,6 +51,10 @@ const linkOk = (() => { const d = H.tmpDir("ln-"); try { fs.symlinkSync(d, path.
   ok(rd(String.fromCharCode(0xfeff) + envelope("pdk.accounts", {})) !== null, "readDoc: a leading byte-order mark is read past (PowerShell 5 writes one)");
   eq([rd(envelope("pdk.accounts", {}, new Date(NOW - 120000).toISOString()), { now: NOW, maxAgeMs: 60000 }).stale, rd(envelope("pdk.accounts", {}, "yesterday"), { now: NOW }).stale],
     [true, true], "readDoc: older than maxAgeMs → stale; no readable generatedAt → stale");
+  // 1.3.2: dated in the future — a clock set back since, or wrong when it was written — is no fresh reading, its own staleAfter or not
+  const ahead = (ms, after) => rd(JSON.stringify({ schema: "pdk.accounts", version: 1, generatedAt: new Date(NOW + ms).toISOString(), ...(after ? { staleAfter: new Date(NOW + ms + after).toISOString() } : {}), data: {} }), { now: NOW, maxAgeMs: 60000 }).stale;
+  eq([ahead(3600000), ahead(3600000, 1800000), ahead(60000), ahead(60000, 1800000)], [true, true, false, false],
+    "readDoc: generatedAt an hour ahead of this clock → stale, with a staleAfter or without; a minute ahead (two clocks) → not");
   // 1.3.1: the file's own staleAfter decides, both ways; one that cannot be right falls back to maxAgeMs
   const until = (after, age) => rd(JSON.stringify({ schema: "pdk.accounts", version: 1, generatedAt: new Date(NOW - age).toISOString(), staleAfter: after, data: {} }), { now: NOW, maxAgeMs: 60000 }).stale;
   const at = (ms) => new Date(NOW + ms).toISOString();

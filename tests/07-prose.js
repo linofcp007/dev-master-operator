@@ -249,9 +249,9 @@ H.main(() => {
     flat(pt).includes("**Ver uma execução sem a terminar:** num segundo terminal, na pasta do projeto, corre `dev-spec run report`") &&
     flat(pt).includes("Uma mensagem escrita na sessão — também o `/operate` — termina a execução."),
     "README (EN + PT): a running autopilot is looked at without ending it with `dev-spec run report` in a second terminal — a message in the session ends it");
-  ok(flat(en).includes("dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.61.0.") &&
-    pt.includes("verificado com o 1.61.0") && flat(en).includes("`/operate history` and the plan's time estimate need 1.61.0 or later."),
-    "README (EN + PT): needs dev-spec-driven 1.47.0 or later — checked against 1.61.0; history and the estimate need 1.61.0");
+  ok(flat(en).includes("dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.63.0.") &&
+    pt.includes("verificado com o 1.63.0") && flat(en).includes("`/operate history` and the plan's time estimate need 1.61.0 or later."),
+    "README (EN + PT): needs dev-spec-driven 1.47.0 or later — checked against 1.63.0; history and the estimate need 1.61.0");
   // 1.2.0: /operate with words — the stop found in the plan (two fit: asked; none: listed), the line shown, never typed; 1.60.0 for it
   ok(flat(en).includes("Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later;") &&
     flat(en).includes("picks the ONE story or roadmap feature the words name (two fit: it asks which; none: it lists them)") &&
