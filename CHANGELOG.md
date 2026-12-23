@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.3.1] — 2026-12-23
+
+The shared data folder: how long a file is good for, and two runs that end at once.
+
+### Fixed
+- **`/operate check` called good data old.** It read the accounts and the capacity for 15 minutes, but the PDK AI Hub's tray icon,
+  with its window closed, reads once in 15 minutes (its setting: 5 to 60): in every cycle the capacity went "unknown" for a while —
+  with 30 or 60, most of the time. A file may now say how long it is good for (`staleAfter`, which the hub writes since its 1.7.1);
+  one that does not is read for 35 minutes. A `staleAfter` before `generatedAt`, or over 24 h past it, is not believed.
+- **Two runs ending in the same instant could lose one `runs.json` entry.** Each record is now read, added and written back under a
+  short lock (`runs.json.lock`; one left by a process that died goes after 10 seconds; after 2 seconds the record is written
+  without it, so the bell is never held). A rename Windows refuses while another program has the file open is tried again, for up to
+  0.7 seconds.
+
+### Tests
+- 8 real processes recording 5 ends each at once: the 40 entries, none lost (1.3.0's code kept 5 under the same load). A mutation pass of 13
+  mutants over the new code: all killed, three after a stronger row.
+
 ## [1.3.0] — 2026-12-22
 
 `/operate check`, `all`, `history` and `verify`; the bell's "resumed"; the shared data folder (`~/.pdk/dados`) other apps read —

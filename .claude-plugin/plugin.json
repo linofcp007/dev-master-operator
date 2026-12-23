@@ -2,7 +2,7 @@
   "name": "dev-master-operator",
   "displayName": "Dev Master Operator",
   "description": "A front door, a bell and a handover. /operate shows the last report and the next plan of dev-spec-driven's autopilot run, with the line that starts it (yours to type) — with words, the line that runs up to a story or a feature; two hooks (Stop, in the background, and Notification) raise a desktop notification on this machine when a run ends or waits for you; /handoff writes where the work stands to a git-ignored .handoff/LATEST.md and /takeover re-checks it in the next session, chat or model. No engine, no MCP server, no agents; nothing leaves the machine. Needs dev-spec-driven 1.47.0 or later.",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "author": {
     "name": "Carlos Pereira",
     "email": "carlospereira@prodigitalkey.com"
