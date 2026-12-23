@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.2] — 2026-12-23
+
+Checked against dev-spec-driven 1.63.0 and the PDK AI Hub 1.8.0.
+
+### Fixed
+- **A shared data file dated in the future read as fresh until that day came.** A computer whose clock was wrong when the file was
+  written, and set right since, left `/operate check` trusting old accounts and capacity for as long as the clock had been ahead.
+  A `generatedAt` more than five minutes ahead of this clock is stale now, whatever its `staleAfter` says.
+
 ## [1.3.1] — 2026-12-23
 
 The shared data folder: how long a file is good for, and two runs that end at once.

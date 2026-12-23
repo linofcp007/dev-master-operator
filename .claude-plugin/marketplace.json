@@ -5,12 +5,12 @@
   },
   "metadata": {
     "description": "Marketplace hosting the dev-master-operator plugin.",
-    "version": "1.3.1"
+    "version": "1.3.2"
   },
   "plugins": [
     {
       "name": "dev-master-operator",
-      "version": "1.3.1",
+      "version": "1.3.2",
       "source": "./",
       "description": "A front door (/operate) and a bell (a local desktop notification) over dev-spec-driven's autopilot run, and a handover between sessions, chats or models (/handoff, /takeover). Needs dev-spec-driven 1.47.0 or later. No cloud, no CI."
     }
