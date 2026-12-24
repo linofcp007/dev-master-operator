@@ -94,16 +94,25 @@ function redact(text) {
 }
 // Does it speak of a secret? On the folded text (no accents, lower case), so an identifier counts too: dbPassword, PGPASSWORD, client_secret.
 const RE_SECRET_TALK = new RegExp([
-  "passw(?:or)?d", "pass(?:phrase|code)", "palavras?[- ]?(?:de[- ])?passe", "contrasen", "credencia", "credential", "secret(?!ari)", "segredo", "api[ _-]?key", "private[ _-]?key",
+  "pas+w(?:[ord]{2,3}|d)", "pass(?:phrase|code)", "palavras?[- ]?(?:de[- ])?passe", "contrasen", "credencia", "credential", "secret(?!ari)", "segredo", "api[ _-]?key", "private[ _-]?key",
   "(?<![a-z])(?:[a-z]*[_-])?senhas?(?![a-z])", "(?<![a-z0-9])(?:pwd?|pin|otp|2fa|mfa)(?![a-z0-9])", "(?:pwd|token)(?![a-z])",
   "(?<!palavras?[- ])(?<![a-z])chave(?![a-z])", "(?<!palabras?[- ])(?<![a-z])clave(?![a-z])", "(?<!key)(?<![a-z])key(?![a-z])", "[a-z]_key(?![a-z])",
+  "^pass \\S+$", "(?:^|[.,;:] )login \\S+ [^\\s,.;]+(?=$|[,.;])", "tokens? (?:\\S+ ){0,3}(?:sao|are|son) ",
+  // "pass" is also what every test does: a password where Portuguese and Spanish use it as a noun, or English after a possessive
+  "(?<![a-z])(?:as?|las?|uma?|una|[mt]inha|tua|sua|nossa|vossa|ess[ae]|est[ae]|aquela|[mts]i|tu|su|nuestra|nova|nueva|outra|otra|como|com|con|sem|sin|the|my|your|our|his|her|their|new|old|this|that|admin|root|wi-?fi|router|e-?mail|mail|ftp|ssh|s?ql|db|bd) pass(?:es?)?(?![a-z])",
+  "(?<![a-z])pass (?:do|da|de|dos|das|del|para|es|son|is|are|was|for|no|na|en)(?![a-z])", "(?<![a-z])passe? (?:nov[ao]|nueva|antiga|antigua|atual|actual|e|era)(?![a-z])",
+  "(?<![a-z])(?:cv[vc]2?|iban)(?![a-z])", "(?:seed|recovery|backup) (?:phrase|words|codes?)", "(?:frase|palavras|palabras|codigos?) (?:de )?(?:semente|semilla|recupera)", "combina(?:cao|cion|tion) (?:do|da|del|de la|of|for|to) ",
+  "cod(?:igo|e)s? (?:do |da |de la |de |del |to the |for the |of the )?(?:alarm|port(?:a|ao|al)(?![a-z])|puerta|cofre|cartao|tarjeta|multibanco|garag|garaj|predio|edificio|door|gate|safe(?![a-z])|card)",
+  "(?:alarm|door|gate|safe|card|garage|building) codes?(?![a-z])", "(?<!(?:erro|error|exit|status|http) )cod(?:igo|e)[^.\\n]{0,30} (?:e|es|is|era|was) \\d{4,8}(?!\\d)",
   "cod(?:igo|e)s? (?:de |do |da |of )?(?:acesso|acceso|access|verific|confirm|segur|secur|ativ|activ|sms|entrada)", "(?:access|verification|security|sms|login|one[- ]time) codes?",
 ].join("|"));
+// Portuguese or Spanish by its letters or its small words: there "pass" is never the verb
+const RE_IBERIAN = /[\u00e3\u00f5\u00e7\u00e1\u00e9\u00ed\u00f3\u00fa\u00e2\u00ea\u00f4\u00e0\u00f1\u00bf\u00a1]|(?<![a-z])(?:que|nao|de|para|com|uma|el|los|las|con|em|mete|poe|pon|usa|troca|muda|cambia|entra)(?![a-z])/i;
 const RE_SECRET_CAMEL = /[a-z](?:Senha|Key|Token|Pin|Pwd|Pass)(?![a-z])/;
 const RE_SECRET_MAYBE = /(?<![a-z])(?:pass|tokens|keys|chaves|claves|login|logins)(?![a-z])/; // every day's words too: only beside something that looks like one
 function speaksOfSecret(text) {
   const f = fold(text);
-  if (RE_SECRET_TALK.test(f) || RE_SECRET_CAMEL.test(text)) return true;
+  if (RE_SECRET_TALK.test(f) || RE_SECRET_CAMEL.test(text) || (/(?<![a-z])pass(?![a-z])/.test(f) && RE_IBERIAN.test(text))) return true;
   return RE_SECRET_MAYBE.test(f) && (redact(text) !== text || /[:=]\s*\S|["'`\u201c\u00ab][^\s"'`]{3,}/.test(text) || /(?<![a-z])(?:user(?:name)?|utilizador|usuario|login)(?![a-z])[\s\S]*(?<![a-z])pass(?![a-z])/.test(f));
 }
 
@@ -279,15 +288,16 @@ const writeState = (s) => { ownFolder(); replaceFile(path.join(ownDir(), "learn.
 
 // ---- the section of a CLAUDE.md ----------------------------------------------------------------------------------------------------------
 const [OPEN, CLOSE] = [["learn:start", " — /learn (dev-master-operator); one line per rule, each accepted by you"], ["learn:end", ""]].map(([m, t]) => "<" + "!-- " + m + t + " --" + ">");
-const RE_MARK = new RegExp("^<" + "!-{2} learn:(start|end)\\b[^\\n]*-{2}" + ">\\s*$");
-const RE_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const RE_MARK = new RegExp("^ {0,3}<" + "!-{2} learn:(start|end)\\b[^\\n]*-{2}" + ">\\s*$");
+// a code block opens in a list or a quote too ("- ```sh"), and ends at whatever indent its text has there
+const RE_FENCE = /^(?:[ \t>]|[-*+][ \t]|\d{1,9}[.)][ \t])*(`{3,}|~{3,})(.*)$/;
 // The marks, each a whole line outside a code block (notes ABOUT /learn may show them in one) → { open: [at], close: [end], fence (left open) }
 function marksOf(text) {
   const open = [], close = [];
   let at = 0, fence = null;
   for (const l of text.split("\n")) {
     const f = RE_FENCE.exec(l.replace(/\r$/, "")), m = fence ? null : RE_MARK.exec(l);
-    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) fence = null; } else if (f && !(f[1][0] === "`" && f[2].includes("`"))) fence = f[1];
+    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim() && /^[ \t>]*[`~]/.test(l)) fence = null; } else if (f && !(f[1][0] === "`" && f[2].includes("`"))) fence = f[1];
     if (m) (m[1] === "start" ? open.push(at) : close.push(at + l.replace(/\s+$/, "").length));
     at += l.length + 1;
   }
@@ -324,12 +334,12 @@ function mdWith(md, { add = [], drop = null, lang }) {
     const gap = !t || t.endsWith("\n") ? "" : eol; // no blank line added: taking the section out gives the same bytes back
     return t + gap + [OPEN, "## " + (HEADING[lang] || HEADING.en), "", ...add.map(lineOf), CLOSE].join(eol) + eol;
   }
-  let lines = md.text.slice(md.from, md.to).split(/\r?\n/);
-  if (drop) lines = lines.filter((l) => { const m = RE_RULE.exec(l); return !m || ruleId(m[1]) !== drop; });
+  let lines = md.text.slice(md.from, md.to).match(/[^\n]*\n|[^\n]+$/g); // each with the line end it has
+  if (drop) lines = lines.filter((l) => { const m = RE_RULE.exec(l.replace(/\r?\n$/, "")); return !m || ruleId(m[1]) !== drop; });
   // nothing left in it but its heading: the section goes. A line the user wrote there keeps it
   if (drop && lines.slice(1, -1).every((l) => !l.trim() || Object.values(HEADING).includes(l.replace(/^#+\s*/, "").trim()))) return md.text.slice(0, md.from) + md.text.slice(md.to).replace(/^\r?\n/, "");
-  lines.splice(lines.length - 1, 0, ...add.map(lineOf));
-  return md.text.slice(0, md.from) + lines.join(eol) + md.text.slice(md.to);
+  lines.splice(lines.length - 1, 0, ...add.map((r) => lineOf(r) + eol));
+  return md.text.slice(0, md.from) + lines.join("") + md.text.slice(md.to);
 }
 const stamp = (now) => new Date(now).toISOString().replace(/\D/g, "").slice(0, 17);
 // Write it: a copy of the old one first; refused when the file changed since it was read. → null | why

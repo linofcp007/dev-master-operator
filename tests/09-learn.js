@@ -88,8 +88,11 @@ H.main(() => {
   const said = [["nunca uses a password hunter2 no código", "hunter2"], ["a senha do wifi é lobomau", "lobomau"], ["a palavra-passe da conta é cavalo", "cavalo"], ["la contraseña nueva es gatoazul", "gatoazul"], ["my password's hunter", "hunter"],
     ["app password: abcd efgh ijkl", "ijkl"], ["usa {\"password\":\"hunter\"} sempre", "hunter"], ["dbPassword=hunter", "hunter"], ["PGPASSWORD=hunter psql", "hunter"], ["clientSecret: abc-x", "abc-x"], ["accessToken=abc.x", "abc.x"], ["minhaSenha = gato", "gato"],
     ["pw: hunter", "hunter"], ["a minha chave é abcdefghi", "abcdefghi"], ["o código de acesso é 4821", "4821"], ["credenciais: admin cavalo", "cavalo"], ["user ana pass cavaloazul", "cavaloazul"], ["pass: cavalo", "cavalo"], ["entra com admin e Xpto2024", "Xpto2024"],
-    ["o número é 482113", "482113"], ["mysql -u root -pcavalo nunca", "cavalo"], ["https://x.test/reset/abcDEF123456", "abcDEF"]];
-  const everyday = [...kept.filter((s) => !/chave/.test(s)), "os testes passam (tests pass) outra vez", "não gastes tokens à toa", "a palavra-chave e as palavras-chave do SEO", "desenha outra vez o ecrã", "a secretaria pediu isso", "faz como na US-1.AC-2, v1.64.0, 2026-12-24, 1280px"];
+    ["o número é 482113", "482113"], ["mysql -u root -pcavalo nunca", "cavalo"], ["https://x.test/reset/abcDEF123456", "abcDEF"],
+    // "pass", the everyday word, and the codes nobody calls a password
+    ...["a pass do wifi é lobomau", "muda a pass para lobomau", "a pass nova é lobomau", "as passes são lobomau e gato", "a passe da conta é lobomau", "põe pass lobomau no zip", "pass lobomau", "entra com pass lobomau", "la pass del wifi es lobomau", "the pass for admin is lobomau", "my pasword is lobomau", "login ana lobomau, nunca outro", "wifi pass lobomau"].map((t) => [t, "lobomau"]),
+    ...["o cvv do cartão é 123", "seed phrase: horse 123", "a frase de recuperação é gato 123", "a combinação do cofre é 123"].map((t) => [t, "123"]), ...["o código do alarme é 4821", "el código de la puerta es 4821", "the alarm code is 4821", "o código que recebi é 4821"].map((t) => [t, "4821"])];
+  const everyday = [...kept.filter((s) => !/chave/.test(s)), "os testes passam (tests pass) outra vez", "não gastes tokens à toa", "a palavra-chave e as palavras-chave do SEO", "desenha outra vez o ecrã", "a secretaria pediu isso", "faz como na US-1.AC-2, v1.64.0, 2026-12-24, 1280px", "all tests pass now, always run them", "always pass the file as an argument", "não passes à frente sem perguntar", "quero que o utilizador passe pelo menu primeiro", "do a second pass over the text", "o código está errado outra vez", "o erro com o status code 4040 aparece sempre"];
   eq([said.filter(([t, v]) => !L.speaksOfSecret(t) && L.redact(t).includes(v)).map(([t]) => t), everyday.filter((s) => L.speaksOfSecret(s) || L.redact(s) !== s)], [[], []], "a password said in an everyday sentence never comes out; sentences without one stay whole");
   {
     const X = path.join(HOME, "other"); fs.mkdirSync(path.join(X, "projects", "p1"), { recursive: true });
@@ -150,6 +153,10 @@ H.main(() => {
   const inOut = (text) => { fs.writeFileSync(mdA, text); fs.writeFileSync(mdB, "b\n"); const put = run("apply", doc({ accept: [{ text: T1, from: simple }] }), "--write").j.files[0]; const mid = read(mdA); run("remove", L.ruleId(T1), "--write"); return [put.why || put.state, mid.startsWith(text), read(mdA) === text]; };
   const fenced = "# Notas\n\n```md\n" + S2 + "\n- exemplo da regra\n" + E2 + "\n```\n";
   eq(["# Eu\n\n- a\n", "# Eu\r\n\r\n\r\n\r\n", C(0xfeff) + "# Eu\r\n", "", fenced].map(inOut), Array(5).fill(["written", true, true]), "a rule put in and taken out leaves the same bytes: blank lines, line ends, a BOM, the marks shown inside a code block");
+  const listed = "# Eu\n\n- ```sh\n  npm test\n  ```\n\n1. passo\n\n   ~~~\n   x\n   ~~~\n\n> ```\n> y\n> ```\n";
+  eq([listed, listed + S2 + "\n## Eu\n\n- Uma regra minha de sempre.\n" + E2 + "\n\n" + listed].map(inOut), Array(2).fill(["written", true, true]).map((x, i) => (i ? ["written", false, true] : x)), "a code block opened inside a list or a quote ends where it ends: the section after it is found, and only one is kept");
+  const mixed = "# Eu\r\n\r\n" + S2 + "\n## Eu\n\r\nNota minha.\n\r\n" + E2 + "\r\nFim\n";
+  eq([inOut(mixed), inOut(mixed.replace(S2, "  " + S2).replace(E2, "  " + E2))], Array(2).fill(["written", false, true]), "line ends of both kinds inside the section, and marks an editor indented: every byte stays");
   eq(inOut("# Eu\n\n```sh\nnpm test\n"), ["open-code-block", true, true], "a file whose last code block is never closed: refused, the rule would be code");
   fs.writeFileSync(mdA, "# Eu\n\n\n" + S2 + "\n## Título\n\nNota minha.\n\n- " + T1 + "\n" + E2 + "\n\n\nFim.\n");
   run("remove", L.ruleId(T1), "--write");
