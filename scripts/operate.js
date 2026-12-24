@@ -8,8 +8,8 @@
  *   node operate.js check --dev-spec <dev-spec.js> [--project <dir>]
  *     "Can I leave it running tonight?" — dev-spec's `run plan --json` (the queue, the estimate, the line, the approval guard, the
  *     retry watchdog as THIS environment has it) and `run report --json` (a run with no end recorded), git (a clean tree), the disk,
- *     and — where the shared data folder holds them — this account's limits and capacity against the estimate. → { items: [{ id,
- *     ok: true | false | null (unknown) , … }], … }.
+ *     and — where the shared data folder holds them — this account's limits and capacity against the estimate, and dev-guardian's
+ *     last result on this project (1.4.0). → { items: [{ id, ok: true | false | null (unknown) , … }], … }.
  *   node operate.js all <folder> --dev-spec <dev-spec.js>
  *     Every project under <folder> (itself, its folders and theirs — two levels, bounded): with a .specs/ folder, dev-spec's
  *     `list --json` and `run report --json`; with a handover (.handoff/LATEST.md), its date and its next step. Written to the shared
@@ -59,7 +59,7 @@ function gitState(dir) {
   if (top.error || top.status !== 0) return { repo: false };
   const st = g(["status", "--porcelain"]);
   const br = g(["rev-parse", "--abbrev-ref", "HEAD"]);
-  return { repo: true, branch: String(br.stdout || "").trim() || null, changed: st.status === 0 ? String(st.stdout).split("\n").filter((l) => l.trim()).length : null };
+  return { repo: true, root: String(top.stdout || "").trim() || null, branch: String(br.stdout || "").trim() || null, changed: st.status === 0 ? String(st.stdout).split("\n").filter((l) => l.trim()).length : null };
 }
 // Free bytes where dir lives, or null (statfs is Node 18.15+).
 function freeBytes(dir) {
@@ -77,6 +77,18 @@ function accountOf(accounts, env) {
   return accounts.find((a) => a && sameDir(a.configDir, own)) || null;
 }
 
+// dev-guardian's last result on this project, by the shared folder's security.json (1.4.0) → the check's `security` item. Ok only for a
+// pass whose code has not changed since (a file past its `staleAfter` can't say that any more); not ok for problems that stop a release;
+// anything else — an unfinished check, one without a verdict, none, no file — unknown.
+function securityItem(doc, dirs) {
+  const at = (folder) => dirs.some((d) => sameDir(folder, d));
+  const found = doc && Array.isArray(doc.data.projects) ? doc.data.projects.find((p) => p && at(p.folder)) : null;
+  const never = !found && !!doc && Array.isArray(doc.data.neverChecked) && doc.data.neverChecked.some(at);
+  if (!found) return { id: "security", ok: null, result: never ? "never" : null };
+  const ok = found.result === "blocked" ? false : found.result === "passed" && found.changedSince === false && !doc.stale ? true : null;
+  return { id: "security", ok, result: found.result || null, blocking: Number.isFinite(found.blocking) ? found.blocking : null, checkedAt: found.checkedAt || null, changedSince: typeof found.changedSince === "boolean" ? found.changedSince : null };
+}
+
 function check(o, env = process.env) {
   const dir = path.resolve(o.flags.project || process.cwd());
   const cli = o.flags["dev-spec"];
@@ -87,6 +99,7 @@ function check(o, env = process.env) {
   const ddir = D.existingDir(D.dataDir(env));
   const acc = ddir ? D.readDoc(path.join(ddir, "accounts.json"), "pdk.accounts", { maxAgeMs: DATA_MAX_AGE_MS }) : null;
   const cap = ddir ? D.readDoc(path.join(ddir, "capacity.json"), "pdk.capacity", { maxAgeMs: DATA_MAX_AGE_MS }) : null;
+  const sec = ddir ? D.readDoc(path.join(ddir, "security.json"), "pdk.security") : null;
   const accounts = acc && Array.isArray(acc.data.accounts) ? acc.data.accounts : [];
   const me = accountOf(accounts, env);
   const myCap = me && cap && Array.isArray(cap.data.accounts) ? cap.data.accounts.find((c) => c && c.id === me.id) || null : null;
@@ -102,11 +115,12 @@ function check(o, env = process.env) {
     { id: "run-open", ok: report && report.ok === true ? !(report.found === true && report.end === null) : null, at: report && report.found ? report.at : null },
     { id: "disk", ok: free === null ? null : free >= DISK_MIN_BYTES, freeGB: free === null ? null : Math.round(free / 1024 ** 3 * 10) / 10 },
     { id: "capacity", ok: estimate && capMinutes !== null && !(cap && cap.stale) ? capMinutes >= estimate.minutes : null, needMinutes: estimate ? estimate.minutes : null, haveMinutes: capMinutes },
+    securityItem(sec, [dir, git.root]),
   ];
   return {
     ok: true, check: "night", project: dir, items,
     plan: planOk ? { queue: plan.queue.map((q) => q.feature), estimate, line: plan.line, approvalGuard: plan.approvalGuard, watchdog: plan.watchdog, launch: plan.launch } : { error: plan.error || plan.code || "failed" },
-    data: { dir: ddir, accounts: !!acc, capacity: !!cap, stale: !!((acc && acc.stale) || (cap && cap.stale)) },
+    data: { dir: ddir, accounts: !!acc, capacity: !!cap, security: !!sec, stale: !!((acc && acc.stale) || (cap && cap.stale)) },
     account: me ? { id: me.id, name: me.name, limits: Array.isArray(me.limits) ? me.limits : [], capacity: myCap } : null,
     recommended: acc && acc.data.recommended ? acc.data.recommended : null,
   };
@@ -182,5 +196,5 @@ function main(argv = process.argv.slice(2), env = process.env) {
   return out;
 }
 
-module.exports = { parse, check, all, findProjects, handoffOf, accountOf, main };
+module.exports = { parse, check, all, findProjects, handoffOf, accountOf, securityItem, main };
 if (require.main === module) main();

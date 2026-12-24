@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.0] — 2026-12-24
+
+`/operate` answers in plain words. Checked against dev-spec-driven 1.63.0 and the PDK AI Hub 1.9.0.
+
+### Added
+- **Plain words first, in every mode.** `/operate` showed what dev-spec prints and only then a few sentences: someone who does not
+  program had to read the terms to find out what was asked of them. Now each mode starts with the answer in one sentence, then at
+  most six short lines — what needs the user first, what it is, why it matters, what to do, with a recommendation where there is a
+  choice — and no tool terms, ids or options. The printed text still follows, whole: the words add nothing to it, soften nothing,
+  and never turn an unknown into a yes.
+- **`/operate check` knows dev-guardian's last result on the project** (`security`), from the shared data folder's `security.json`,
+  which the PDK AI Hub writes since its 1.9.0: ok only when it passed and the code has not changed since; blocked, with how many
+  problems and when; anything else unknown. It never makes the answer a no by itself — a run can go on with them; production can't.
+
 ## [1.3.2] — 2026-12-23
 
 Checked against dev-spec-driven 1.63.0 and the PDK AI Hub 1.8.0.

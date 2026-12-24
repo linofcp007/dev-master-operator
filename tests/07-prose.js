@@ -72,18 +72,29 @@ H.main(() => {
     "/operate (1.2.0): with words, ONE story or feature from `run plan --json`'s stops, `run plan … --until` shown as printed; two fit → ask, none → list; --until needs dev-spec-driven 1.60.0");
   ok(body.indexOf("dev-spec run report") !== -1 && body.indexOf("dev-spec run report") < body.indexOf("dev-spec run plan"), "/operate runs dev-spec's own `run report`, then `run plan`");
   // 1.3.0: the modes the first word chooses — check / all (this plugin's script, by ${CLAUDE_PLUGIN_ROOT}, with dev-spec's CLI file),
-  // history (dev-spec's run report --history, 1.61.0), verify (finish --run, NEVER --write); a summary only AFTER the outputs, never in
-  // their place; check's unknown never read as ok; all's folder is the path the file tools showed, in single quotes, never the words
+  // history (dev-spec's run report --history, 1.61.0), verify (finish --run, NEVER --write); check's unknown never read as ok; all's
+  // folder is the path the file tools showed, in single quotes, never the words
   const fb = flat(body);
   ok(/The first word of the words chooses what to show: `check`, `all`, `history` or `verify` \(in any case\)/.test(fb) &&
     fb.includes('`node "${CLAUDE_PLUGIN_ROOT}/scripts/operate.js" check --dev-spec "<dev-spec.js>"`') &&
     fb.includes("`node \"${CLAUDE_PLUGIN_ROOT}/scripts/operate.js\" all '<folder>' --dev-spec \"<dev-spec.js>\"`") &&
     fb.includes("(`ok` null: never read it as ok)") && fb.includes("Never fix one yourself.") &&
     fb.includes("pass the absolute path they show, in single quotes — never the user's words; a path holding a quote, a `$` or a backtick: say so, and stop.") &&
-    fb.includes("run `dev-spec run report --history` and show it exactly as printed") && /the run history needs dev-spec-driven 1\.61\.0 or later/.test(fb) &&
-    fb.includes("Run `dev-spec finish <feature> --run` — never with `--write` — and show its output exactly as printed.") && fb.includes("it merges and closes nothing") &&
-    fb.includes("never a summary in their place, never a line left out. Then, in two to five plain sentences of your own after them, what waits for the user"),
-    "/operate (1.3.0): the first word chooses check / all / history / verify — the script by ${CLAUDE_PLUGIN_ROOT}, unknown never ok, never a fix; all's folder from the file tools, quoted; history needs 1.61.0; verify is finish --run never --write; the plain summary only after the outputs");
+    fb.includes("run `dev-spec run report --history`: in plain words how the runs have gone and at what pace, then the output exactly as printed") && /the run history needs dev-spec-driven 1\.61\.0 or later/.test(fb) &&
+    fb.includes("Run `dev-spec finish <feature> --run` — never with `--write` — and show its output exactly as printed, after your plain words:") && fb.includes("it merges and closes nothing"),
+    "/operate (1.3.0): the first word chooses check / all / history / verify — the script by ${CLAUDE_PLUGIN_ROOT}, unknown never ok, never a fix; all's folder from the file tools, quoted; history needs 1.61.0; verify is finish --run never --write");
+  // 1.4.0: every mode answers in plain words first — for someone who does not program — and the printed text always follows, whole: the
+  // words never take its place, add nothing to it, soften nothing, and never turn an unknown or an old result into a yes
+  ok(fb.includes("## In plain words first — every mode Write for someone who does not program and has one minute.") &&
+    fb.includes("in this order: your plain words, then — under one line that says it is the full text — what the tool printed.") &&
+    fb.includes("your words never take their place, never a line left out.") &&
+    fb.includes("Every fact is in the output: nothing added, nothing made softer. What failed is said first. What the output does not know, you say is not known; the time estimate is a guess, and you call it one.") &&
+    fb.includes("No ids, options, file names or tool terms.") && fb.includes("name it with your recommendation") &&
+    fb.includes("yes, only when no item is `ok` false, or not yet;") && fb.includes("which ones are not known (never a yes for them)") &&
+    fb.includes("`security` alone never makes it a no: the run can go on, and its problems are to be solved before anything goes to production — say that.") &&
+    fb.includes("it is a past result: never say it was checked now") &&
+    ["the run", "`check`", "`all`", "`history`", "`verify`"].every((m) => (/Start with the answer, in one sentence: (.*?\.) - /.exec(fb) || [])[1].includes("(" + m + ")")),
+    "/operate (1.4.0): plain words first in every mode, then the printed text whole; nothing added or softened; an unknown is never a yes; a past security result is never said to be now's");
   ok(/runnable CLI line dev-spec-driven's\s+MCP server names/.test(body) && /bare\s+`dev-spec` only when it is on PATH/.test(body), "…through the runnable CLI line dev-spec-driven's MCP server names (dev-spec on PATH only when it is)");
   ok(/exactly as printed/.test(body), "…and shows both outputs exactly as printed");
   // the model-facing text names no way to start one: a prohibition listing them would point at them. The bullet pinned WHOLE, between
