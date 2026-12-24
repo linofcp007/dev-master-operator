@@ -75,6 +75,15 @@
       "added": "2026-12-24T00:54:08.536Z"
     },
     {
+      "identity": "7a8c6981a80a42710d692143c84b495e7e8ca82c7f4f797145292a83b206aa57",
+      "match_id": "d5c9e133ff459eecd3d95b17031272808743b29d736cc0ce9c6375da890258c7",
+      "fingerprint": "b88ef2f2a5fb3e8779c543c86ae4be487955fd364f1ca7042556cca7ee582222",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T12:57:25.811Z"
+    },
+    {
       "identity": "7fc458bfa16dc26968a4140da4018f70acd14ec30bbc2859a78c18ddbce3968a",
       "match_id": "4cbca7fa096937f5e5232c1f6a5a6be03f269214b8debb5752c5fda5359256c4",
       "fingerprint": "50b8e14ef13422075f1eaca7c059bfa1c53115a41b02f6445e2fb63a4abf604c",
