@@ -35,7 +35,10 @@ LEIA-ME inside); this plugin **never creates it** (`lib/data.js existingDir`: a 
 - `projects.json` (`pdk.projects`): `data { root, projects[] { folder, name, specs, features[], lastRun, handoff } }` — by
   `operate.js all`.
 It reads `accounts.json` (`pdk.accounts`: `data.accounts[] { id, name, configDir, limits[] { kind, name, usedPercent, resetsAt } }`,
-`data.recommended`) and `capacity.json` (`pdk.capacity`: `data.accounts[] { id, hoursLeft }`), stale past the file's own
+`data.recommended`), `security.json` (1.4.0 — `pdk.security`: `data.projects[] { folder, result: passed | blocked | incomplete |
+scanned, blocking, checkedAt, changedSince }`, `data.neverChecked[]` folders: dev-guardian's LAST result, for `check`'s `security`
+item — ok only for a pass with `changedSince` false in a file still good; it never makes `check` a no by itself) and
+`capacity.json` (`pdk.capacity`: `data.accounts[] { id, hoursLeft }`), stale past the file's own
 `staleAfter` (believed when after `generatedAt` and within 24 h of it) — else past 35 minutes: the PDK AI Hub's tray icon reads once
 in 15 minutes with its window closed (its setting: 5 to 60), so a fixed 15 called good data old in every cycle (1.3.0). `runs.json` is
 read, added to and written under `runs.json.lock` (`withLock`: a `wx` file with a token; one older than 10 s is removed; after 2 s
@@ -67,7 +70,7 @@ notifier may read.
 ```
 .claude-plugin/plugin.json      name, version, commands, network.hosts [] — NO hooks key, no mcpServers
 .claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
-commands/operate.md             /operate [words] — user-only prose: dev-spec run report, then run plan, shown as printed; words → run plan --until (1.2.0); check · all · history · verify (1.3.0)
+commands/operate.md             /operate [words] — user-only prose: plain words first in every mode (1.4.0), then dev-spec run report and run plan as printed, whole; words → run plan --until (1.2.0); check · all · history · verify (1.3.0)
 commands/handoff.md             /handoff [note] — user-only prose: read-only git → <main worktree>/.handoff/LATEST.md (git-ignored)
 commands/takeover.md            /takeover [path] — user-only prose: read the handover, re-check its anchors, never inherit a permission
 hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale|quota_auto_resume_disabled|quota_auto_resume_fired (10 s)

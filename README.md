@@ -7,8 +7,9 @@ dev-spec-driven 1.47.0 can run a project's roadmap unattended: you type `/execut
 `/executeTask --autopilot run away` when its approval guard is at ask or deny — and it works through the features whose tasks you
 approved, one at a time, while you are away. dev-master-operator adds two small things around that run:
 
-- **The front door — `/operate`.** Shows the last run's report and the plan for the next one, both printed by dev-spec-driven's
-  own CLI (`dev-spec run report`, `dev-spec run plan`), with the line that starts a run. With words — `/operate until the
+- **The front door — `/operate`.** Says in plain words how the last run went, what waits for you and what the next one would do;
+  then shows the report and the plan, both printed by dev-spec-driven's own CLI (`dev-spec run report`, `dev-spec run plan`), with
+  the line that starts a run. With words — `/operate until the
   Google login works` — it finds that story or roadmap feature and shows the line that runs up to it. The line stays yours to type.
   `/operate check`, `all`, `history` and `verify` answer the rest: can a run go on alone tonight, where every project stands,
   how the past runs went, do a feature's checks pass.
@@ -44,7 +45,8 @@ On Claude Code 2.1.275 or later, one step: `/plugin install dev-master-operator 
 
 ## Use
 
-1. **`/operate`** in the project. It runs `dev-spec run report`, then `dev-spec run plan`, and shows both as printed: the last
+1. **`/operate`** in the project. It runs `dev-spec run report`, then `dev-spec run plan`, says in plain words what they mean for
+   you — no tool terms, the things that need you first — and then shows both as printed: the last
    run (each feature's end, ticks, checkpoints passed unseen, decisions, its next step now) and the next one (the queue, the
    features skipped and why, the approval guard, whether dev-guardian's gate is one of the project's checks, the line to type and
    the watchdog line). **With words** — `/operate until the Google login works`, `/operate US-3`, `/operate up to the export` —
@@ -69,13 +71,15 @@ now. A message typed in the session — `/operate` too — ends the run.
 
 ## `/operate check`, `all`, `history`, `verify`
 
-The first word after `/operate` can choose something else to show (any other words name a stop, as above):
+The first word after `/operate` can choose something else to show (any other words name a stop, as above). Each one answers in plain
+words first, for someone who does not program; the full text or the list comes after, whole:
 
 - **`/operate check`** — can a run go on alone tonight? One line per item, each ok, not ok or unknown (unknown is never read as
   ok): features queued, the retry watchdog in this environment, the approval guard's level, files git has not committed, a run
   with no end recorded (it may still be on in another session), the free disk — and, when the shared data folder holds them (see
-  below), this account's usage limits and the time it has left against the plan's estimate. It fixes nothing; it says what needs
-  you before you leave.
+  below), this account's usage limits, the time it has left against the plan's estimate, and dev-guardian's last result on this
+  project (ok only when it passed and the code has not changed since; problems there never stop a run, they wait for you before
+  production). It fixes nothing; it says what needs you before you leave.
 - **`/operate all [folder]`** — every project under a folder (the one that holds this project's, by default; two levels down,
   bounded): each one's features not done, its last run and its handover's next step. Written to `projects.json` when the shared
   data folder exists.
@@ -97,7 +101,8 @@ capacity; dev-master-operator **never creates it** — without it, nothing is wr
 - **What it writes there:** `runs.json` — each run's end the bell showed (the project's folder, a hash of the session's id — never
   the id —, when, dev-spec's end notice), the last 50; `projects.json` — what `/operate all` found.
 - **What it reads:** `accounts.json` and `capacity.json` (for `/operate check`), until the time each one says it is good for
-  (`staleAfter`) — or, without one, for 35 minutes.
+  (`staleAfter`) — or, without one, for 35 minutes; and `security.json`, dev-guardian's last result on each project (counts and
+  dates, no finding).
 - **Never** a token, a key, a login, an e-mail or a conversation. Each write is atomic (a reader sees the old file or the new one),
   and a file there of another schema is left as it is.
 - **Another folder:** set `DEV_MASTER_OPERATOR_DATA_DIR`.
@@ -263,15 +268,18 @@ ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma
 a verificar tarefas já marcadas e termina como done não conta). O operador acrescenta duas coisas à volta dessa execução, e uma
 terceira para qualquer trabalho:
 
-- **`/operate`** — mostra o relatório da última execução e o plano da próxima, ambos impressos pela própria CLI do
+- **`/operate`** — diz em linguagem simples como correu a última execução, o que está à tua espera e o que faria a próxima; depois
+  mostra, por inteiro, o relatório e o plano, ambos impressos pela própria CLI do
   dev-spec-driven (`dev-spec run report`, `dev-spec run plan`), com a linha que a inicia. Com palavras — `/operate até o login
   com Google funcionar`, `/operate US-3` — encontra essa história ou feature do roadmap no plano (se duas servirem, pergunta qual)
   e mostra a linha que corre até lá. Essa linha és tu que a escreves: o
   `/operate` nunca a escreve, nunca a agenda e nunca abre um processo do Claude Code com ela. Escrever o `/operate` (ou qualquer
-  mensagem) termina uma execução em curso. A primeira palavra pode escolher outra coisa: `/operate check` (pode uma execução
+  mensagem) termina uma execução em curso. A primeira palavra pode escolher outra coisa, sempre com a resposta em linguagem simples
+  primeiro e o texto completo a seguir: `/operate check` (pode uma execução
   continuar sozinha esta noite? — cada ponto ok, não ok ou desconhecido, e desconhecido nunca conta como ok: features na fila,
   watchdog, nível do guarda de aprovações, ficheiros por fazer commit, uma execução sem fim registado, disco livre e, com a pasta de
-  dados partilhada, os limites desta conta e o tempo que lhe resta contra a estimativa do plano; não corrige nada),
+  dados partilhada, os limites desta conta, o tempo que lhe resta contra a estimativa do plano e o último resultado do dev-guardian
+  neste projeto, que nunca impede a execução; não corrige nada),
   `/operate all [pasta]` (todos os projetos de uma pasta, dois níveis abaixo: features por acabar, última execução, próximo
   passo da passagem de testemunho), `/operate history` (as últimas execuções e o ritmo, do `dev-spec run report --history`) e
   `/operate verify [feature]` (`dev-spec finish <feature> --run`, nunca com `--write`: corre as verificações do projeto, não
@@ -292,7 +300,8 @@ terceira para qualquer trabalho:
   limites e a capacidade; o dev-master-operator nunca a cria — sem ela, não escreve nada. Lá escreve o `runs.json` (cada fim de
   execução que a campainha mostrou: a pasta do projeto, um hash do id da sessão — nunca o id —, quando, e o aviso do dev-spec; os
   últimos 50) e o `projects.json` (o que o `/operate all` encontrou); lê o `accounts.json` e o `capacity.json` até à hora que cada
-  um diz (`staleAfter`) ou, sem ela, durante 35 minutos. Nunca tokens, chaves, logins, e-mails ou conversas. Outra pasta: `DEV_MASTER_OPERATOR_DATA_DIR`.
+  um diz (`staleAfter`) ou, sem ela, durante 35 minutos, e o `security.json` (o último resultado do dev-guardian em cada projeto, só
+  contagens e datas). Nunca tokens, chaves, logins, e-mails ou conversas. Outra pasta: `DEV_MASTER_OPERATOR_DATA_DIR`.
 - **A passagem de testemunho — `/handoff` e `/takeover`** — antes de mudares de chat, de sessão ou de modelo, o
   `/handoff [nota]` lê o git só com comandos de leitura (branch, HEAD, ficheiros alterados, worktrees, commits por enviar, número
   de stashes) e escreve `.handoff/LATEST.md` na worktree principal: o que é, onde está, o que falta, UM próximo passo, as tuas

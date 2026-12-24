@@ -234,15 +234,30 @@ function fakeCli(answers) {
   const env = { DEV_MASTER_OPERATOR_DATA_DIR: dd, CLAUDE_CONFIG_DIR: cfg };
   const c = OP.check({ flags: { "dev-spec": cli, project: proj }, pos: [] }, env);
   const by = Object.fromEntries(c.items.map((i) => [i.id, i]));
-  eq(c.items.map((i) => i.id), ["dev-spec", "queue", "watchdog", "approval-guard", "git", "run-open", "disk", "capacity"], "check: its items, in order");
+  eq(c.items.map((i) => i.id), ["dev-spec", "queue", "watchdog", "approval-guard", "git", "run-open", "disk", "capacity", "security"], "check: its items, in order");
   eq([by["dev-spec"].ok, by.queue.ok, by.queue.count, by.watchdog.ok, by["approval-guard"].level, by.git.ok, by["run-open"].ok, by.capacity.ok, by.capacity.needMinutes, by.capacity.haveMinutes],
     [true, true, 1, true, "ask", null, false, false, 60, 30],
     "check: dev-spec answers; one queued; the watchdog on; the guard's level; no git here → unknown; a run with no end → not ok; 30 min left < the 60 estimated → not ok");
   eq([c.account.id, c.account.limits[0].usedPercent, c.recommended, c.data.stale], ["c2", 40, "c2", false], "check: this session's account by CLAUDE_CONFIG_DIR, its limits, the recommended one");
   const none = OP.check({ flags: { "dev-spec": path.join(proj, "no-cli.js"), project: proj }, pos: [] }, { DEV_MASTER_OPERATOR_DATA_DIR: path.join(proj, "absent") });
-  eq(none.items.map((i) => [i.id, i.ok]).filter(([id]) => id !== "disk"), [["dev-spec", false], ["queue", null], ["watchdog", null], ["approval-guard", null], ["git", null], ["run-open", null], ["capacity", null]],
+  eq(none.items.map((i) => [i.id, i.ok]).filter(([id]) => id !== "disk"), [["dev-spec", false], ["queue", null], ["watchdog", null], ["approval-guard", null], ["git", null], ["run-open", null], ["capacity", null], ["security", null]],
     "check: no dev-spec CLI and no data → dev-spec not ok, every other item unknown (never ok)");
   ok(none.account === null && none.data.dir === null, "…no account, no data folder");
+  // 1.4.0: dev-guardian's last result on this project, by the shared folder's security.json — a pass counts only while the code is the same
+  const secAt = (projects, more = {}, neverChecked = []) => {
+    fs.writeFileSync(path.join(dd, "security.json"), JSON.stringify({ ...JSON.parse(envelope("pdk.security", { projects, neverChecked }, new Date().toISOString())), ...more }));
+    const r = OP.check({ flags: { "dev-spec": cli, project: proj }, pos: [] }, env);
+    return r.items.find((i) => i.id === "security");
+  };
+  const one = (result, changedSince, more) => ({ folder: proj, name: "p", result, blocking: 0, checkedAt: "2026-12-20T10:00:00.000Z", changedSince, ...more });
+  eq([by.security, c.data.security], [{ id: "security", ok: null, result: null }, false], "check: no security.json → security unknown, never ok");
+  eq(secAt([one("blocked", true, { blocking: 3 })]), { id: "security", ok: false, result: "blocked", blocking: 3, checkedAt: "2026-12-20T10:00:00.000Z", changedSince: true },
+    "check: dev-guardian's last result blocked → not ok, with how many problems and when");
+  eq([secAt([one("passed", false)]).ok, secAt([one("passed", true)]).ok, secAt([one("passed", null)]).ok, secAt([one("passed", false)], { generatedAt: new Date(Date.now() - 3600000).toISOString(), staleAfter: new Date(Date.now() - 1000).toISOString() }).ok],
+    [true, null, null, null], "check: a pass is ok only while the code is known to be the same, by a file still good");
+  eq([secAt([one("incomplete", false)]).ok, secAt([one("scanned", false)]).ok, secAt([one("passed", false, { folder: path.join(proj, "other") })]).result, secAt([], {}, [proj])],
+    [null, null, null, { id: "security", ok: null, result: "never" }], "check: an unfinished check, one without a verdict, another project's, none at all → unknown");
+  fs.unlinkSync(path.join(dd, "security.json"));
   // old data: capacity unknown, stale said
   const capAt = (ageMin, more) => {
     const e = { ...JSON.parse(envelope("pdk.capacity", { accounts: [{ id: "c2", hoursLeft: 9 }] }, new Date(Date.now() - ageMin * 60000).toISOString())), ...more };

@@ -12,6 +12,42 @@
       "added": "2026-12-05T21:40:00.357Z"
     },
     {
+      "identity": "235fd6888b5ad7dddbe4b64bce8b78b7aa85ee4f7072c5538a1dbefa8e4b74fb",
+      "match_id": "b6afa8e40a4ac66307a3f5a9c3569d95e20562e812f71cad90b52be2d6dc6c8d",
+      "fingerprint": "9f69086aa7bebd59a4c8412a65f99a841309def1311b3bb7b48a9b8f6c388605",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/test-runner.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "2957c8c30cdba2a4d38f732508ab2ff217408649648a8d89958795358a19abaf",
+      "match_id": "ba231fd4820150f37275fa90657d324b46dbadee68a969c612ff050765fd1e84",
+      "fingerprint": "eee77ed8c52e1dca7d13d92a6a7f130e092cde2ce8a737d2d963e8d3b081f7b5",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "2d5a95552190d571064071d6352e4de1657dc5ee4fc8c062a6107fb698d99ea0",
+      "match_id": "5f712cc18abd5e4fd111b678872bfcd6a26f4b9ad09059e8e6ac33fa858f9798",
+      "fingerprint": "218ac0a987b016179007a62b2308fbd563645d54cbae1ec96b2b6b1b80573d52",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "40183f9f5766500333d3f43a0c9096174ae39dabf04f4e6dbe763abc1bf394a9",
+      "match_id": "1af67f4ca1964cc2080f7b1c600b9084d58ca081b690b71a708a11eb25dccfb3",
+      "fingerprint": "f2df201cc22982cf159eb45ca70fc99dadc6741574e239fceb7dff8a38bc1612",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "lib/data.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
       "identity": "56635b15029a822674f4bfac2e7679a93376a5ec6c76b23816f9a9ccfb63c75e",
       "match_id": "49dd36c0b1c944d4faf31cab264fdf2805a069a5222083673e10b5ca21813b7e",
       "fingerprint": "4df18f0e0a4b9f1765f36ac2856dcef1e2e58295c3232b71233d03b2fd88f04a",
@@ -21,6 +57,69 @@
       "added": "2026-12-05T21:40:00.357Z"
     },
     {
+      "identity": "5edb2c7fdaa329f79b7e112ad48ef3dd9a264e8fe91c182c961b61b0f6f005a2",
+      "match_id": "5b75d457c11fbdb0ff717fe5aec1cedf176384b4b89381f7a3089f1eb4822576",
+      "fingerprint": "8327af2617deebceb2ace8327529524172e1814c26329568ccd65d99b23d50e6",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "lib/data.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "703d71637704670f11450d00a052204f2c0192d3c7d9a7d7254b8ca446b10ac2",
+      "match_id": "5da0e28dd4a992f14d9c4a3bb8dada03a8f7ccefde967e3f3ccc257402fc4e53",
+      "fingerprint": "3611383a8b1fd5862fd7e85f668db374098e982f9bca7e15c9298090f8c12a50",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "7fc458bfa16dc26968a4140da4018f70acd14ec30bbc2859a78c18ddbce3968a",
+      "match_id": "4cbca7fa096937f5e5232c1f6a5a6be03f269214b8debb5752c5fda5359256c4",
+      "fingerprint": "50b8e14ef13422075f1eaca7c059bfa1c53115a41b02f6445e2fb63a4abf604c",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "lib/data.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "9453e233c69d36d9b3baa2c4d6aa0cb0af5d73449459d2168fd223c890181793",
+      "match_id": "68fe347e6971e4c56a2e1bae2e20e5aaa3b2f256460c9a71ad5239521cc31c2f",
+      "fingerprint": "58b2bb0d84077ce4c83d1fc63364c2d74a31c96dd4ed38409463fb887ff2b7ed",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "9eb5f5ac8e239e37c87dff0c0421500fa5bda0a8d785540aa0229f4dfb0e7b66",
+      "match_id": "508dd9776e0f6274568e78a9676d254fd30c862e698833e9ea03569cec93db3f",
+      "fingerprint": "86b43666c8f4c2fbdd901a73dd70f598aa73ea4b5d1ec15fb8da86e72ff50aad",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "b2471f39693617016a9ce106716ae254a6d129b5d11cd94f4c6dd6b811ed00cd",
+      "match_id": "fff385b5cccde2050e87cea0d6d8f227719c8bfbb50e0d82c7c27f4bc54ca4b0",
+      "fingerprint": "c39e7f940ef1e7151c1554ab381eac448d474b6e4d3c4cf59c6995003494331e",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "c0fe5215072ddae2cb14f5539712f9224910929110ece996bf0ce3b1f1dfe79b",
+      "match_id": "7ed9bc650e82119d2d3f8c07deb37f5e2b9bbd808885954bf54f6457a5c0f6b1",
+      "fingerprint": "667d7fc99e6081c382d1c6576a93485dc1beca56bf1c8db721301713834a9594",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
       "identity": "c1decbd7b153814a1cb6763bc060c683ba43f27f9fec3eb3e2f8cbdb1bb67a07",
       "match_id": "a943fe1cdff6f02fafdf1238be1ea0624b34f26bac387cd2d7fa3b061bd7fc5b",
       "fingerprint": "a0aad08c55ed1f063c458e0d0cf3a94064f5ec64ac042bbbeeaa9f132014573e",
@@ -28,6 +127,33 @@
       "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
       "file_path": "scripts/test-runner.js",
       "added": "2026-12-05T21:40:00.357Z"
+    },
+    {
+      "identity": "cbd754ab3c326aef125cb45374f5782b3bcea88b44b2b555149e0085b666dce4",
+      "match_id": "595588372b9942ceb508bb75ddba79159b244fc0e0b4f093d227d5f7c8d550b3",
+      "fingerprint": "4c3b91115f4669fe755d9e38add961b665b8832486cf9f6055957f86e94dd9aa",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "d34bda96b72eb7f3feabc24f307d9e67c53100ef1f862ae957eec77fb91349cb",
+      "match_id": "637ff2e23d581414599e06820f86f1644f0de06e3be79ed5c7eb4f36dbefd816",
+      "fingerprint": "5abf37cc4857620f3d087c3bcf3b35da436bb4878c24e2c879679e53cecefbbf",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "lib/data.js",
+      "added": "2026-12-24T00:54:08.536Z"
+    },
+    {
+      "identity": "f58290e8d118651fb165e27dea11de1f706f41c66ea28452ee05bdd2d548a787",
+      "match_id": "f091a2527d7b7d657019aec8be5ce32393bd17bd8f96d196d7f42a033ba83d9c",
+      "fingerprint": "7c31a16b2140b6da3c23b53bc5882ce7decfd98d01dfa3de7ce2560237ac85cb",
+      "severity": "info",
+      "title": "Detected possible user input going into a `path.join` or `path.resolve` function. This could possibly lead to a path traversal vulnerabil…",
+      "file_path": "scripts/operate.js",
+      "added": "2026-12-24T00:54:08.536Z"
     }
   ]
 }
