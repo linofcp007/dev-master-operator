@@ -12,13 +12,13 @@ The corrections you keep repeating, turned into rules. Checked against dev-spec-
 - **What a rule needs.** The same correction in two conversations, or one you said as a rule ("from now on…"). The script counts it
   from your messages; a number the model gives is ignored. A rule that touches permissions, publishing, deleting or security is
   read to you twice.
-- **What stays out.** Passwords, keys, e-mails and long numbers are hidden before anything is shown. Nothing a tool, a hook, an agent or a
+- **What stays out.** A message that speaks of a password, a token or a key is left out whole, and only counted. E-mails, long numbers
+  and anything shaped like a key are cut from the others before anything is shown. Nothing a tool, a hook, an agent or a
   pasted text wrote counts as yours. Nothing leaves the machine.
 
 ### Known limits
 - It finds corrections by their words, in Portuguese, English and Spanish. One said without any of those words is missed.
-- Hiding secrets is a matter of shape: a password that is an ordinary word, with nothing around it that says so, can't be told apart.
-  It would be shown in that session, on this machine only.
+- A password made of plain letters, in a message where no word says that it is one, can't be told apart. It would be shown in that session, on this machine only.
 - 15 rules at most: every rule is read in every conversation.
 
 ## [1.4.1] — 2026-12-24

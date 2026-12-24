@@ -209,7 +209,8 @@ You type `/learn` when you want it: it never runs by itself. A number is how man
 
 1. **It collects.** What you typed in every Claude Code account of this machine and reads like a correction: "I already told you", "not
    that", "from now on", what you wrote after stopping Claude or refusing an action. Only what you typed counts: no tool result,
-   pasted text, hook or agent. Passwords, keys, e-mails and long numbers are hidden before anything is shown.
+   pasted text, hook or agent. A message that speaks of a password, a token or a key is left out whole, and only counted; e-mails, long
+   numbers and anything shaped like a key are cut from the others.
 2. **It proposes** at most five rules, each with how many times you said it, in how many conversations, and a quote with its date. The
    script counts them from your messages. A rule needs two conversations, or one message where you said it as a rule.
 3. **You say yes or no to each one.** One that touches permissions, publishing, deleting or security is read to you again first.
@@ -217,11 +218,11 @@ You type `/learn` when you want it: it never runs by itself. A number is how man
    a copy of it is kept first. They count from the next conversation. What you refused is not proposed again.
 
 `/learn list` shows the rules in force, `/learn remove <rule>` takes one out. A `CLAUDE.md` that is a link, or in another encoding, is
-left alone, and it says so. 15 rules at most, because each one is read in every conversation. In `~/.dev-master-operator/` it keeps
+left alone, and it says so. If you wrote lines of your own inside the section, they stay when the last rule goes. 15 rules at most, because each one is read in every conversation. In `~/.dev-master-operator/` it keeps
 the ids of the last messages found (no text), what you refused, and the last ten copies of each `CLAUDE.md`.
 
-It finds corrections by their words, in English, Portuguese and Spanish, so some are missed. A password that is an ordinary word, with
-nothing around it that says so, can't be recognised.
+It finds corrections by their words, in English, Portuguese and Spanish, so some are missed. A password made of plain letters, in a
+message where no word says that it is one, can't be recognised.
 
 ## Stated limits
 
@@ -342,8 +343,8 @@ terceira para qualquer trabalho:
   decisão herdada. A pasta `.handoff/` tem um `.gitignore` com `*`: nada dela vai para um commit. Nunca leva segredos (tokens,
   chaves, valores do `.env`) nem diffs ou logs inteiros — os caminhos deles. Markdown simples: qualquer ferramenta o lê.
 - **As tuas correções — `/learn`** — só quando o escreves. Procura, nas conversas dos últimos 30 dias de todas as contas do Claude Code
-  deste computador, o que tu escreveste e parece uma correção ("já te disse", "não é isso", "a partir de agora"), com as
-  palavras-passe, chaves, e-mails e números longos escondidos. Propõe no máximo cinco regras, cada uma com quantas vezes o disseste
+  deste computador, o que tu escreveste e parece uma correção ("já te disse", "não é isso", "a partir de agora"). Uma mensagem que
+  fale de uma palavra-passe, de um token ou de uma chave fica toda de fora, só contada. Propõe no máximo cinco regras, cada uma com quantas vezes o disseste
   e uma citação, e tu dizes sim ou não a cada uma. As que aceitas ficam no `CLAUDE.md` de todas as contas, numa secção marcada, e
   valem a partir da conversa seguinte; o resto do ficheiro fica igual, com uma cópia guardada antes. As que recusas não voltam a
   ser propostas. `/learn list` mostra as regras, `/learn remove <regra>` tira uma. São 15 no máximo.

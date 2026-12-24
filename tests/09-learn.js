@@ -69,9 +69,9 @@ H.main(() => {
   const find = (re) => c.j.items.find((x) => re.test(x.text));
   eq(c.j.accounts.map((a) => [a.account, a.exists]), [[".claude", false], [".claude-two", false]], "the accounts: ~/.claude and ~/.claude-<name> with conversations — not another program's folder");
   eq(texts.filter((t) => /nunca-/.test(t)), [], "only what the user typed: no hook, agent, other session, summary, system text, pasted block, code, quote, slash command, tool result (one that quotes \"the user said\" included), subagent, or message out of the window");
-  eq(texts.length, 7, "…and every correction that was typed, once each — a resumed session's copy and a shared projects folder count once" + (shared ? "" : " (no links here)"));
+  eq(texts.length, 6, "…and every correction that was typed, once each — a resumed session's copy and a shared projects folder count once" + (shared ? "" : " (no links here)"));
   ok(find(/usa a pasta certa/).signals.includes("refused") && find(/fica azul/).signals.includes("after-stop") && find(/tabelas/).signals.includes("stop") && !find(/muito bem/), "the reason given when refusing a tool, what follows an interruption and a message typed while Claude worked are found; a plain message is not");
-  ok(!/hunter2|sk-abcdefgh/.test(c.out) && /password é \[hidden\]/.test(c.out), "no secret is printed");
+  ok(!/hunter2|sk-abcdefgh|password/.test(c.out) && c.j.hidden === 1, "a message that speaks of a password is left out whole, and counted");
   ok(find(/não percebo/).before.includes("middleware") && find(/não percebo/).project === "shop", "each with the end of what Claude had said, and its project's folder name");
   const own = path.join(HOME, ".dev-master-operator", "learn.json");
   ok(!/simples|password|tabelas/.test(read(own)), "the index kept for apply holds ids only, no text");
@@ -83,6 +83,24 @@ H.main(() => {
   const kept = ["O login é a primeira página", "usa a chave certa do dicionário", "responde sempre em português", "o ficheiro tests/09-learn.js", "o utilizador decide", "são 12 regras e 240 letras"];
   eq([secret.filter((s) => L.redact(s) === s), kept.filter((s) => L.redact(s) !== s)], [[], []], "secrets are hidden after a sign, after a verb and by their shape; ordinary sentences stay");
   ok(!/Verao|horse|abc123|4821|ana|912|0002|q w|eyJ|AKIA|u:p/.test(secret.map(L.redact).join(" ")) && L.redact(secret[1]) === "a senha é [hidden]", "…the value goes, not the word before it");
+
+  // what nobody can list: a password in an everyday sentence. The message is left out, or the value is cut
+  const said = [["nunca uses a password hunter2 no código", "hunter2"], ["a senha do wifi é lobomau", "lobomau"], ["a palavra-passe da conta é cavalo", "cavalo"], ["la contraseña nueva es gatoazul", "gatoazul"], ["my password's hunter", "hunter"],
+    ["app password: abcd efgh ijkl", "ijkl"], ["usa {\"password\":\"hunter\"} sempre", "hunter"], ["dbPassword=hunter", "hunter"], ["PGPASSWORD=hunter psql", "hunter"], ["clientSecret: abc-x", "abc-x"], ["accessToken=abc.x", "abc.x"], ["minhaSenha = gato", "gato"],
+    ["pw: hunter", "hunter"], ["a minha chave é abcdefghi", "abcdefghi"], ["o código de acesso é 4821", "4821"], ["credenciais: admin cavalo", "cavalo"], ["user ana pass cavaloazul", "cavaloazul"], ["pass: cavalo", "cavalo"], ["entra com admin e Xpto2024", "Xpto2024"],
+    ["o número é 482113", "482113"], ["mysql -u root -pcavalo nunca", "cavalo"], ["https://x.test/reset/abcDEF123456", "abcDEF"]];
+  const everyday = [...kept.filter((s) => !/chave/.test(s)), "os testes passam (tests pass) outra vez", "não gastes tokens à toa", "a palavra-chave e as palavras-chave do SEO", "desenha outra vez o ecrã", "a secretaria pediu isso", "faz como na US-1.AC-2, v1.64.0, 2026-12-24, 1280px"];
+  eq([said.filter(([t, v]) => !L.speaksOfSecret(t) && L.redact(t).includes(v)).map(([t]) => t), everyday.filter((s) => L.speaksOfSecret(s) || L.redact(s) !== s)], [[], []], "a password said in an everyday sentence never comes out; sentences without one stay whole");
+  {
+    const X = path.join(HOME, "other"); fs.mkdirSync(path.join(X, "projects", "p1"), { recursive: true });
+    const of = (...lines) => { file(X, "t", lines); return L.collect({ accounts: [{ name: "x", dir: X }], days: 30 }).items.map((x) => [x.text, x.before]); };
+    const P = (id, t) => `<pasted_content id="${id}">${t}`;
+    eq([of(claude("t", ago(1), "a password é cavalo"), says("t", ago(1, 1), "nunca uses isso")), of(says("t", ago(1), P(1, "log </pasted_content> nunca PASTE</pasted_content id=\"1\"> nunca meu"))),
+      of(says("t", ago(1), [{ type: "text", text: "<system-reminder>always A</system-reminder>" }, { type: "text", text: "nunca meu" }, { type: "text", text: "<system-reminder>x</system-reminder> never B</system-reminder>" }]))],
+    [[["nunca uses isso", ""]], [["nunca meu", ""]], [["nunca meu", ""]]], "Claude's words before it are left out for the same reason; a pasted or added block that holds its own closing mark is still not the user's");
+    const M = 8 * 1024 * 1024, pad = (n) => line({ type: "progress", x: "y".repeat(n) }), last = claude("t", ago(1), "Vou usar tabelas."), fill = Array.from({ length: 9 }, () => pad(9e5)), used = fill.join("\n").length + 1;
+    eq(of(...fill, pad(M - used - last.length - 400), last, pad(3e3), pad(9e5), says("t", ago(1, 1), "nunca uses tabelas")), [["nunca uses tabelas", "…Vou usar tabelas."]], "Claude's last words are kept whole when the file is read in several pieces");
+  }
 
   // ---- a rule and its evidence ----
   const id = (re) => find(re).id;
@@ -126,6 +144,22 @@ H.main(() => {
   for (const r of rules) if (r.id !== rid) run("remove", r.id, "--write");
   eq([read(mdA), read(mdB)], [mine + "\r\nMais uma linha minha.\r\n", ""], "the last rule takes the section with it: the user's file is as it would be without /learn");
   eq([run("remove", rid).j.code, run("remove", "x").code], ["no-such-rule", 1], "a rule that is not there");
+
+  // ---- the user's own bytes ----
+  const O2 = "<" + "!-- ", S2 = O2 + "learn:start --" + ">", E2 = O2 + "learn:end --" + ">";
+  const inOut = (text) => { fs.writeFileSync(mdA, text); fs.writeFileSync(mdB, "b\n"); const put = run("apply", doc({ accept: [{ text: T1, from: simple }] }), "--write").j.files[0]; const mid = read(mdA); run("remove", L.ruleId(T1), "--write"); return [put.why || put.state, mid.startsWith(text), read(mdA) === text]; };
+  const fenced = "# Notas\n\n```md\n" + S2 + "\n- exemplo da regra\n" + E2 + "\n```\n";
+  eq(["# Eu\n\n- a\n", "# Eu\r\n\r\n\r\n\r\n", C(0xfeff) + "# Eu\r\n", "", fenced].map(inOut), Array(5).fill(["written", true, true]), "a rule put in and taken out leaves the same bytes: blank lines, line ends, a BOM, the marks shown inside a code block");
+  eq(inOut("# Eu\n\n```sh\nnpm test\n"), ["open-code-block", true, true], "a file whose last code block is never closed: refused, the rule would be code");
+  fs.writeFileSync(mdA, "# Eu\n\n\n" + S2 + "\n## Título\n\nNota minha.\n\n- " + T1 + "\n" + E2 + "\n\n\nFim.\n");
+  run("remove", L.ruleId(T1), "--write");
+  eq(read(mdA), "# Eu\n\n\n" + S2 + "\n## Título\n\nNota minha.\n\n" + E2 + "\n\n\nFim.\n", "a line the user wrote inside the section stays, and the section with it");
+  fs.rmSync(mdA); fs.rmSync(mdB); fs.writeFileSync(mdA, "# Um só\n");
+  let hard = true; try { fs.linkSync(mdA, mdB); } catch { hard = false; }
+  if (hard) { const r = run("apply", doc({ accept: [{ text: T1, from: simple }] }), "--write"); eq([r.j.files.map((f) => f.state), fs.statSync(mdA).ino === fs.statSync(mdB).ino, read(mdB).split(T1).length], [["written", "already"], true, 2], "two accounts sharing one file (a hard link) still share it"); fs.rmSync(mdB); }
+  else skip("two accounts sharing one file (a hard link) still share it", "no hard links here");
+  const hiddenIn = [0xad, 0x61c, 0x180e, 0x2060, 0xfe0f, 0x3164, 0xe0041, 0xa0, 0x2003].map((n) => why("Responde sempre" + String.fromCodePoint(n) + " em linguagem simples.", simple));
+  eq([hiddenIn, why("``` abre um bloco de código e não o fecha", simple), why("Nunca mostres palavras-passe a ninguém.", simple)], [Array(9).fill("characters"), "markdown", null], "a rule holds nothing that can't be seen, opens no code block — and may speak of passwords, never hold one");
 
   // ---- what it never writes over ----
   const at = (text) => { fs.writeFileSync(mdA, text); fs.writeFileSync(mdB, "b\n"); return run("apply", doc({ accept: [{ text: T1, from: simple }] }), "--write"); };

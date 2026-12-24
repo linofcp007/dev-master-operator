@@ -8,7 +8,9 @@
  *   node learn.js collect [--days N] [--page N]
  *     What the user TYPED in the last N days (30) in every Claude Code account of this machine, and reads like a correction → items
  *     [{ id, day, project, session, signals, text, before }], newest first. Nothing a tool, a hook, an agent or another session wrote;
- *     no pasted block; secrets hidden (redact) before anything is printed. Keeps an index of the ids (no text) for apply.
+ *     no pasted block. A message that speaks of a password, a token, a key is left out WHOLE and only counted (`hidden`): people write
+ *     them in too many ways to cut the value out of the sentence. What looks like one in the others is cut (redact). Keeps an index of
+ *     the ids (no text) for apply.
  *   node learn.js apply <file.json> [--write] [--lang en|pt|es]
  *     { accept: [{ text, from: [ids] }], decline: [{ text, from }] } → the accepted rules in a marked section of each account's CLAUDE.md.
  *     The count each rule carries is counted here from its ids, never taken from the file. Without --write: what would change.
@@ -59,6 +61,8 @@ function accounts(env = process.env) {
 
 // ---- secrets -----------------------------------------------------------------------------------------------------------------------
 // What must never be repeated is hidden before anything is printed. It hides too much rather than too little: a rule needs none of it.
+// Two steps: speaksOfSecret() leaves the whole message out; redact() cuts, from the others, what has a secret's shape. What neither can
+// see: a password made of plain letters, in a message with no word that says what it is.
 const HID = "[hidden]";
 const RE_SECRETS = [
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
@@ -71,9 +75,9 @@ const SECRET_WORD = "(?:pass(?:word|wd|phrase|code)?s?|pwd|senhas?|palavras?[- ]
 const NAME_WORD = "(?:login|user(?:name)?|utilizador|usuario|usu\u00e1rio)"; // these only before a sign: "user: ana"
 // "password: x" · "a senha é x" · "token x1y2" — the value goes, whatever it looks like after a sign or a verb, else when it is no plain word
 const RE_SIGNED = new RegExp("(?<![\\p{L}\\p{N}])(" + NAME_WORD + ")(\\s*[:=]+\\s*)([^\\s]+)", "giu");
-const RE_SAID = new RegExp("(?<![\\p{L}\\p{N}])(" + SECRET_WORD + ")(\\s*(?:[:=]+>?|->|\u2192)\\s*|\\s+(?:is|are|\u00e9|e|es|son|s\u00e3o|era|foi|was)(?:\\s*:)?\\s+)(\"[^\"\\n]*\"|'[^'\\n]*'|`[^`\\n]*`|[^\\s]+)", "giu");
-const RE_NEXT = new RegExp("(?<![\\p{L}\\p{N}])(" + SECRET_WORD + ")(\\s+)([^\\s]*[\\d!#$%&*+=?@^_~][^\\s]*)", "giu");
-function redact(text) {
+const RE_SAID = new RegExp("(?<![\\p{L}\\p{N}]|pala[vb]ras?[- ])(" + SECRET_WORD + ")(\\s*(?:[:=]+>?|->|\u2192)\\s*|\\s+(?:is|are|\u00e9|e|es|son|s\u00e3o|era|foi|was)(?:\\s*:)?\\s+)(\"[^\"\\n]*\"|'[^'\\n]*'|`[^`\\n]*`|[^\\s]+)", "giu");
+const RE_NEXT = new RegExp("(?<![\\p{L}\\p{N}]|pala[vb]ras?[- ])(" + SECRET_WORD + ")(\\s+)([^\\s]*[\\d!#$%&*+=?@^_~][^\\s]*)", "giu");
+function shapes(text) {
   let s = String(text);
   for (const re of RE_SECRETS) s = s.replace(re, HID);
   s = s.replace(RE_SAID, (_, w, sep) => w + sep + HID).replace(RE_SIGNED, (_, w, sep) => w + sep + HID).replace(RE_NEXT, (_, w, sp) => w + sp + HID);
@@ -81,25 +85,58 @@ function redact(text) {
   s = s.replace(/[A-Za-z0-9_+/=-]{20,}/g, (w) => (/\d/.test(w) && /[A-Za-z]/.test(w) ? HID : w)); // a long mixed run: a key, a hash
   return s.replace(/\+?\d(?:[\s.-]?\d){8,}/g, HID); // a phone, a card, a tax or a bank number
 }
+// A word of six characters or more that mixes letters and digits (Xpto2024) or is digits alone (482113) — but a file's name, an ID
+// (US-1.AC-2), a version, a day, a size.
+const RE_PLAIN = /^(?:.*\.(?:[cm]?[jt]sx?|json|md|txt|css|html?|php|py|cs|java|go|rs|rb|sh|ps1|ya?ml|sql|png|jpe?g|svg|pdf|docx?|xlsx?|csv|zip|log|toml|xml|mp4|webm|lock)|[A-Z]{1,6}-\d{1,5}(?:[.-][A-Z]{0,4}-?\d{1,7})*|v?\d+(?:\.\d+)+|\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?|\d+(?:[.,]\d+)?(?:px|ms|kb|mb|gb|rem|em|vh|vw|min|seg|sec))$/i;
+function redact(text) {
+  return shapes(text).replace(/(?<=^|\s)-p[^\s-]\S{2,}/g, "-p" + HID) // mysql -p<password>
+    .replace(/[^\s"'`,;()[\]{}<>\\/\u201c\u201d\u00ab\u00bb]{6,}/g, (w) => { const x = w.replace(/[.:!?]+$/, ""); return /\d/.test(x) && (/\p{L}/u.test(x) || /^\d+$/.test(x)) && !RE_PLAIN.test(x) ? HID : w; });
+}
+// Does it speak of a secret? On the folded text (no accents, lower case), so an identifier counts too: dbPassword, PGPASSWORD, client_secret.
+const RE_SECRET_TALK = new RegExp([
+  "passw(?:or)?d", "pass(?:phrase|code)", "palavras?[- ]?(?:de[- ])?passe", "contrasen", "credencia", "credential", "secret(?!ari)", "segredo", "api[ _-]?key", "private[ _-]?key",
+  "(?<![a-z])(?:[a-z]*[_-])?senhas?(?![a-z])", "(?<![a-z0-9])(?:pwd?|pin|otp|2fa|mfa)(?![a-z0-9])", "(?:pwd|token)(?![a-z])",
+  "(?<!palavras?[- ])(?<![a-z])chave(?![a-z])", "(?<!palabras?[- ])(?<![a-z])clave(?![a-z])", "(?<!key)(?<![a-z])key(?![a-z])", "[a-z]_key(?![a-z])",
+  "cod(?:igo|e)s? (?:de |do |da |of )?(?:acesso|acceso|access|verific|confirm|segur|secur|ativ|activ|sms|entrada)", "(?:access|verification|security|sms|login|one[- ]time) codes?",
+].join("|"));
+const RE_SECRET_CAMEL = /[a-z](?:Senha|Key|Token|Pin|Pwd|Pass)(?![a-z])/;
+const RE_SECRET_MAYBE = /(?<![a-z])(?:pass|tokens|keys|chaves|claves|login|logins)(?![a-z])/; // every day's words too: only beside something that looks like one
+function speaksOfSecret(text) {
+  const f = fold(text);
+  if (RE_SECRET_TALK.test(f) || RE_SECRET_CAMEL.test(text)) return true;
+  return RE_SECRET_MAYBE.test(f) && (redact(text) !== text || /[:=]\s*\S|["'`\u201c\u00ab][^\s"'`]{3,}/.test(text) || /(?<![a-z])(?:user(?:name)?|utilizador|usuario|login)(?![a-z])[\s\S]*(?<![a-z])pass(?![a-z])/.test(f));
+}
 
 // ---- what the user typed ---------------------------------------------------------------------------------------------------------------
 // A transcript line's text → what the user wrote themselves: the blocks a program put around it (<system-reminder>, <pasted_content …>,
-// <ide_selection>: any tag whose name has a - or a _), code and quotes are taken out.
+// <ide_selection>: any tag whose name has a - or a _), code and quotes are taken out. A list: the message's own pieces, each by itself.
+// What was pasted ends at the LAST closing mark of its kind: a pasted text can hold one of its own, and what follows is not the user's.
 function typed(text) {
-  let s = String(text).slice(0, TYPED_MAX);
-  s = s.replace(/<([a-z]+(?:[-_][a-z0-9]+)+)\b[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[a-z]+(?:[-_][a-z0-9]+)+\b[\s\S]*$/i, " ");
+  if (Array.isArray(text)) return text.map(typed).filter(Boolean).join(" ");
+  let s = "", rest = String(text).slice(0, TYPED_MAX);
+  for (let m; (m = /<([a-z]+(?:[-_][a-z0-9]+)+)\b/i.exec(rest));) {
+    const low = rest.toLowerCase(), close = "</" + m[1].toLowerCase();
+    const open = "<" + m[1].toLowerCase();
+    let c = /^past/i.test(m[1]) ? low.lastIndexOf(close) : low.indexOf(close, m.index);
+    for (let n; c >= 0 && (n = low.indexOf(close, c + 1)) >= 0;) { const o = low.indexOf(open, c); if (o >= 0 && o < n) break; c = n; } // a block that names its own closing mark
+    const end = c < m.index ? -1 : rest.indexOf(">", c);
+    s += rest.slice(0, m.index) + " ";
+    rest = end < 0 ? "" : rest.slice(end + 1);
+  }
+  s += rest;
   s = s.replace(/```[\s\S]*?(?:```|$)/g, " ").replace(/^\s*>.*$/gm, " ");
-  return s.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim();
+  return s.replace(/[\p{C}\p{Default_Ignorable_Code_Point}]/gu, " ").replace(/\s+/g, " ").trim();
 }
 const RE_STOPPED = /^\[Request interrupted by user/;
 const REFUSED = "The user doesn't want to proceed with this tool use.";
 const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.filter((x) => isObj(x) && x.type === "text" && typeof x.text === "string").map((x) => x.text).join("\n") : "");
+const pieces = (c) => (Array.isArray(c) ? c.map((x) => textOf([x])).filter(Boolean) : textOf(c));
 // One transcript record → { text, stopped, refused } the user typed, or null (a tool's result, a hook, an agent, another session, a summary).
 function human(j) {
   if (!isObj(j) || j.isSidechain || j.isMeta || j.isCompactSummary || j.isVisibleInTranscriptOnly) return null;
   if (j.type === "attachment") { // a message typed while Claude was working
     const a = j.attachment;
-    return isObj(a) && a.type === "queued_command" && isObj(a.origin) && a.origin.kind === "human" && a.commandMode !== "task-notification" ? { text: textOf(a.prompt) } : null;
+    return isObj(a) && a.type === "queued_command" && isObj(a.origin) && a.origin.kind === "human" && a.commandMode !== "task-notification" ? { text: pieces(a.prompt) } : null;
   }
   if (j.type !== "user" || !isObj(j.message)) return null;
   const c = j.message.content;
@@ -107,11 +144,11 @@ function human(j) {
     const r = c.find((x) => isObj(x) && x.type === "tool_result" && x.is_error === true);
     const t = r ? textOf(r.content) : "";
     const m = t.startsWith(REFUSED) ? /the user said:\s*\n?([\s\S]+)$/.exec(t) : null;
-    return m ? { text: m[1], refused: true } : null;
+    return m ? { text: m[1].replace(/\n\s*\nNote: The user's next message[\s\S]*$/, ""), refused: true } : null; // Claude Code's own note after it
   }
   if (j.origin !== undefined ? !(isObj(j.origin) && j.origin.kind === "human") : j.promptSource === "system") return null;
   const text = textOf(c);
-  return RE_STOPPED.test(text.trim()) ? { text: "", stopped: true } : { text };
+  return RE_STOPPED.test(text.trim()) ? { text: "", stopped: true } : { text: pieces(c) };
 }
 
 // What makes a message read like a correction (folded: no accents, lower case) — a net for the model to read, never a verdict.
@@ -166,7 +203,7 @@ function transcripts(list, since) {
   return files.sort((a, b) => b.at - a.at);
 }
 
-// → { items, messages, sessions, files, left (files not read in time) }
+// → { items, hidden (messages left out: they speak of a secret), messages, sessions, files, left (files not read in time) }
 function collect(o = {}) {
   const now = o.now || Date.now();
   const since = now - o.days * 864e5;
@@ -179,7 +216,7 @@ function collect(o = {}) {
     try {
       for (const l of linesOf(file, deadline)) {
         if (l === "deadline") { late = true; break; }
-        if (l.includes('"type":"assistant"')) { if (l.length < 200000 && l.includes('"type":"text"')) said = l; continue; }
+        if (l.includes('"type":"assistant"')) { if (l.length < 200000 && l.includes('"type":"text"')) said = Buffer.from(l); continue; } // a copy: the piece it is in is read over
         const tool = l.includes('"tool_use_id"');
         if (!(tool ? l.includes("the user said:") : l.includes('"type":"user"') || l.includes('"queued_command"'))) continue;
         let j;
@@ -198,10 +235,11 @@ function collect(o = {}) {
         messages++; sessions.add(session);
         const signals = [...signalsOf(text), ...(afterStop ? ["after-stop"] : []), ...(h.refused ? ["refused"] : [])];
         const item = { id: "m" + key, day: new Date(at).toISOString().slice(0, 10), at, project: typeof j.cwd === "string" ? path.win32.basename(j.cwd) : "", session, signals };
-        if (signals.length) {
+        if (signals.length && speaksOfSecret(text)) item.hidden = true;
+        else if (signals.length) {
           let before = "";
           try { before = said ? typed(textOf(JSON.parse(said.toString("utf8")).message.content)) : ""; } catch { /* no words */ }
-          Object.assign(item, { text: cut(redact(text), TEXT_MAX), before: before ? "…" + redact(before).slice(-BEFORE_MAX) : "" });
+          Object.assign(item, { text: cut(redact(text), TEXT_MAX), before: before && !speaksOfSecret(before) ? "…" + redact(before).slice(-BEFORE_MAX) : "" });
         }
         byKey.set(key, item);
       }
@@ -209,8 +247,9 @@ function collect(o = {}) {
     if (late) break;
     read++;
   }
-  const items = [...byKey.values()].filter((x) => x.signals.length).sort((a, b) => b.at - a.at);
-  return { items, messages, sessions: sessions.size, files: files.length, left: files.length - read };
+  const found = [...byKey.values()].filter((x) => x.signals.length);
+  const items = found.filter((x) => !x.hidden).sort((a, b) => b.at - a.at);
+  return { items, hidden: found.length - items.length, messages, sessions: sessions.size, files: files.length, left: files.length - read };
 }
 
 // ---- this plugin's own file -----------------------------------------------------------------------------------------------------------
@@ -240,7 +279,20 @@ const writeState = (s) => { ownFolder(); replaceFile(path.join(ownDir(), "learn.
 
 // ---- the section of a CLAUDE.md ----------------------------------------------------------------------------------------------------------
 const [OPEN, CLOSE] = [["learn:start", " — /learn (dev-master-operator); one line per rule, each accepted by you"], ["learn:end", ""]].map(([m, t]) => "<" + "!-- " + m + t + " --" + ">");
-const RE_OPEN = new RegExp("<" + "!-{2} learn:start\\b[^\\n]*?-{2}" + ">", "g"), RE_CLOSE = new RegExp("<" + "!-{2} learn:end\\b[^\\n]*?-{2}" + ">", "g");
+const RE_MARK = new RegExp("^<" + "!-{2} learn:(start|end)\\b[^\\n]*-{2}" + ">\\s*$");
+const RE_FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+// The marks, each a whole line outside a code block (notes ABOUT /learn may show them in one) → { open: [at], close: [end], fence (left open) }
+function marksOf(text) {
+  const open = [], close = [];
+  let at = 0, fence = null;
+  for (const l of text.split("\n")) {
+    const f = RE_FENCE.exec(l.replace(/\r$/, "")), m = fence ? null : RE_MARK.exec(l);
+    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) fence = null; } else if (f && !(f[1][0] === "`" && f[2].includes("`"))) fence = f[1];
+    if (m) (m[1] === "start" ? open.push(at) : close.push(at + l.replace(/\s+$/, "").length));
+    at += l.length + 1;
+  }
+  return { open, close, fence: !!fence };
+}
 const HEADING = { en: "What my corrections taught", pt: "O que as minhas correções ensinaram", es: "Lo que enseñaron mis correcciones" };
 const RE_RULE = /^- (.+?)(?: _\((\d{4}-\d{2}-\d{2}) · (\d+)×\)_)?\s*$/;
 const ruleId = (text) => "r" + sha(fold(text).replace(/[.!]+$/, ""), 6);
@@ -254,12 +306,13 @@ function readMd(a) {
   if (st.size > MD_MAX) return { file, why: "too-big" };
   let text;
   try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(fs.readFileSync(file)); } catch { return { file, why: "not-utf8" }; }
-  const o = [...text.matchAll(RE_OPEN)], c = [...text.matchAll(RE_CLOSE)];
+  const { open: o, close: c, fence } = marksOf(text);
+  if (fence) return { file, why: "open-code-block" }; // whatever is added at the end would be code
   const eol = /\r\n/.test(text) ? "\r\n" : "\n";
   const base = { file, text, eol, mode: st.mode & 0o777, rules: [] };
   if (!o.length && !c.length) return base;
-  if (o.length !== 1 || c.length !== 1 || c[0].index < o[0].index) return { file, why: "broken-section" };
-  const from = o[0].index, to = c[0].index + c[0][0].length;
+  if (o.length !== 1 || c.length !== 1 || c[0] < o[0]) return { file, why: "broken-section" };
+  const from = o[0], to = c[0];
   const rules = text.slice(from, to).split(/\r?\n/).map((l) => RE_RULE.exec(l)).filter(Boolean).map((m) => ({ id: ruleId(m[1]), text: m[1], day: m[2] || null, times: m[3] ? +m[3] : null }));
   return { ...base, from, to, rules };
 }
@@ -268,15 +321,13 @@ function mdWith(md, { add = [], drop = null, lang }) {
   const { eol } = md;
   if (md.from === undefined) {
     const t = md.text || "";
-    const gap = !t ? "" : /\n\s*\n$/.test(t) ? "" : t.endsWith("\n") ? eol : eol + eol;
+    const gap = !t || t.endsWith("\n") ? "" : eol; // no blank line added: taking the section out gives the same bytes back
     return t + gap + [OPEN, "## " + (HEADING[lang] || HEADING.en), "", ...add.map(lineOf), CLOSE].join(eol) + eol;
   }
   let lines = md.text.slice(md.from, md.to).split(/\r?\n/);
   if (drop) lines = lines.filter((l) => { const m = RE_RULE.exec(l); return !m || ruleId(m[1]) !== drop; });
-  if (drop && !lines.some((l) => RE_RULE.test(l))) { // its last rule: the section goes with it
-    const before = md.text.slice(0, md.from).replace(/(?:\r?\n)+$/, ""), after = md.text.slice(md.to).replace(/^(?:\r?\n)+/, "");
-    return before + (before ? eol : "") + (after ? (before ? eol : "") + after : "");
-  }
+  // nothing left in it but its heading: the section goes. A line the user wrote there keeps it
+  if (drop && lines.slice(1, -1).every((l) => !l.trim() || Object.values(HEADING).includes(l.replace(/^#+\s*/, "").trim()))) return md.text.slice(0, md.from) + md.text.slice(md.to).replace(/^\r?\n/, "");
   lines.splice(lines.length - 1, 0, ...add.map(lineOf));
   return md.text.slice(0, md.from) + lines.join(eol) + md.text.slice(md.to);
 }
@@ -290,7 +341,8 @@ function writeMd(a, md, text, now) {
       fs.writeFileSync(path.join(dir, `${a.name}@${stamp(now)}.md`), md.text, { flag: "wx", mode: 0o600 });
       for (const old of fs.readdirSync(dir).filter(mine).sort().slice(0, -BACKUPS)) fs.unlinkSync(path.join(dir, old));
     } else if (lstat(md.file)) return "changed-meanwhile";
-    replaceFile(md.file, text, md.mode);
+    // a file with a second name (a hard link: two accounts sharing one) is written in place, or the two would part; the copy is kept above
+    if (md.text !== null && lstat(md.file).nlink > 1) fs.writeFileSync(md.file, text); else replaceFile(md.file, text, md.mode);
     return null;
   } catch (e) { return (e && e.code) || "write-failed"; }
 }
@@ -300,10 +352,10 @@ function writeMd(a, md, text, now) {
 const RE_CAREFUL = /\b(?:aprov\w*|approv\w*|aprueb\w*|permiss\w*|permis\w*|autoriz\w*|authori\w*|confirm\w*|pergunt\w*|pregunt\w*|ask\w*|push|merge|deploy\w*|publi\w*|apag\w*|delet\w*|borr\w*|elimin\w*|remov\w*|segur\w*|secur\w*|hook\w*|guard\w*|testes?|tests?|pruebas?|sudo|force|commit\w*|envi\w*|send\w*)\b/;
 function ruleProblem(text) {
   if (typeof text !== "string" || text !== text.trim() || text.length < RULE_MIN || text.length > RULE_MAX) return "length";
-  if (/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(text)) return "characters";
-  if (/</.test(text) || /^(?:[#>|*+-]|\d+[.)])\s?/.test(text) || /]\(|:\/\//.test(text) || /_\(.*×\)_/.test(text)) return "markdown";
+  if (/[\p{C}\p{Default_Ignorable_Code_Point}]|(?! )\s/u.test(text)) return "characters"; // what can't be seen, and every blank but the space
+  if (/<|`{3}|~{3}/.test(text) || /^(?:[#>|*+-]|\d+[.)])\s?/.test(text) || /]\(|:\/\//.test(text) || /_\(.*×\)_/.test(text)) return "markdown";
   if (/(?:^|[^\p{L}\p{N}])@\S/u.test(text)) return "import"; // `@path` in a CLAUDE.md loads that file
-  return redact(text) !== text ? "secret" : null;
+  return shapes(text) !== text ? "secret" : null; // a rule may speak of passwords; it can't hold one
 }
 // The ids behind a rule, against the last collect → { times, sessions } | { why }
 function evidence(from, last) {
@@ -337,7 +389,7 @@ function cmdCollect(o) {
     pages[pages.length - 1].push(x);
     size += n;
   }
-  return { ok: true, days: o.days, accounts: view(list), messages: r.messages, sessions: r.sessions, corrections: r.items.length, page: o.page, pages: pages.length,
+  return { ok: true, days: o.days, accounts: view(list), messages: r.messages, sessions: r.sessions, corrections: r.items.length, ...(r.hidden ? { hidden: r.hidden } : {}), page: o.page, pages: pages.length,
     ...(r.left ? { filesNotRead: r.left } : {}), learned: learned(list).map((x) => x.text), declined: state.declined.map((x) => x.text), items: pages[o.page - 1] || [] };
 }
 function cmdApply(o) {
@@ -422,4 +474,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
-module.exports = { redact, typed, human, signalsOf, ruleProblem, ruleId, collect, accounts, DAYS, DAYS_MAX, RULES_MAX, main };
+module.exports = { redact, speaksOfSecret, typed, human, signalsOf, ruleProblem, ruleId, collect, accounts, DAYS, DAYS_MAX, RULES_MAX, main };

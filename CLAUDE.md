@@ -148,12 +148,16 @@ The model proposes, the user accepts, the script holds what must not depend on e
   `typed()` takes out every block a program put around it (any tag whose name holds a `-` or a `_`), code and quotes. A new
   record type is silent until it is added here, on purpose. The same message in two files (a resumed or forked session) is one, by its
   timestamp and text; accounts that share one `projects` folder are read once, by its real path.
-- **No secret printed, no text kept.** `redact()` hides too much rather than too little; `learn.json` holds ids, a session hash and one
-  flag per message, and the text of the rules the user declined. A rule whose text `redact` would change is refused.
+- **No secret printed, no text kept.** `speaksOfSecret()` leaves out whole a message that names a password, a token, a key (32 of 55
+  everyday phrasings got past a value cut out of its sentence — never go back to that alone); `redact()` cuts the shapes from the rest.
+  Both hide too much rather than too little; `learn.json` holds ids, a session hash and one
+  flag per message, and the text of the rules the user declined. A rule whose text `shapes` would change is refused
+  (it may speak of passwords, never hold one), and so is any character that can't be seen.
 - **Evidence.** `apply` takes ids of the last `collect` (24 h) and counts them itself: two sessions, or one message with the `rule`
   signal. The signals are a net for the model to read, never a verdict.
-- **The section.** Between the two `learn:start` / `learn:end` comments (built in the source: no literal opener in a `.js`); every other
-  byte stays. A link, another encoding, a mark missing or doubled, a file changed meanwhile: that account is refused, the others are
+- **The section.** Between the two `learn:start` / `learn:end` comments (built in the source: no literal opener in a `.js`), each a whole
+  line outside a code block; every other byte stays, and a rule put in and taken out gives the same file back (no blank line is added).
+  A file with a second name (hard link) is written in place. A link, a code block never closed, another encoding, a mark missing or doubled, a file changed meanwhile: that account is refused, the others are
   written. `@` before a word is refused in a rule: in a CLAUDE.md it loads a file.
 - **Transcripts are large** (gigabytes; a file can pass the longest string Node holds): read in 8 MB pieces, a line parsed only when its
   bytes hold a user record, 75 s at most, newest file first, and the answer says what was not read.
