@@ -101,18 +101,22 @@ const RE_SECRET_TALK = new RegExp([
   // "pass" is also what every test does: a password where Portuguese and Spanish use it as a noun, or English after a possessive
   "(?<![a-z])(?:as?|las?|uma?|una|[mt]inha|tua|sua|nossa|vossa|ess[ae]|est[ae]|aquela|[mts]i|tu|su|nuestra|nova|nueva|outra|otra|como|com|con|sem|sin|the|my|your|our|his|her|their|new|old|this|that|admin|root|wi-?fi|router|e-?mail|mail|ftp|ssh|s?ql|db|bd) pass(?:es?)?(?![a-z])",
   "(?<![a-z])pass (?:do|da|de|dos|das|del|para|es|son|is|are|was|for|no|na|en)(?![a-z])", "(?<![a-z])passe? (?:nov[ao]|nueva|antiga|antigua|atual|actual|e|era)(?![a-z])",
-  "(?<![a-z])(?:cv[vc]2?|iban)(?![a-z])", "(?:seed|recovery|backup) (?:phrase|words|codes?)", "(?:frase|palavras|palabras|codigos?) (?:de )?(?:semente|semilla|recupera)", "combina(?:cao|cion|tion) (?:do|da|del|de la|of|for|to) ",
-  "cod(?:igo|e)s? (?:do |da |de la |de |del |to the |for the |of the )?(?:alarm|port(?:a|ao|al)(?![a-z])|puerta|cofre|cartao|tarjeta|multibanco|garag|garaj|predio|edificio|door|gate|safe(?![a-z])|card)",
-  "(?:alarm|door|gate|safe|card|garage|building) codes?(?![a-z])", "(?<!(?:erro|error|exit|status|http) )cod(?:igo|e)[^.\\n]{0,30} (?:e|es|is|era|was) \\d{4,8}(?!\\d)",
+  "(?<![a-z])(?:cv[vc]2?|iban)(?![a-z])", "(?:seed|recovery|backup) (?:phrase|words|codes?)", "(?:frase|palavras|palabras|codigos?) (?:de )?(?:semente|semilla|recupera)", 
+  "(?<!(?:erro|error|exit|status|http) )cod(?:igo|e)[^.\\n]{0,30} (?:e|es|is|era|was) \\d{4,8}(?!\\d)",
   "cod(?:igo|e)s? (?:de |do |da |of )?(?:acesso|acceso|access|verific|confirm|segur|secur|ativ|activ|sms|entrada)", "(?:access|verification|security|sms|login|one[- ]time) codes?",
 ].join("|"));
 // Portuguese or Spanish by its letters or its small words: there "pass" is never the verb
 const RE_IBERIAN = /[\u00e3\u00f5\u00e7\u00e1\u00e9\u00ed\u00f3\u00fa\u00e2\u00ea\u00f4\u00e0\u00f1\u00bf\u00a1]|(?<![a-z])(?:que|nao|de|para|com|uma|el|los|las|con|em|mete|poe|pon|usa|troca|muda|cambia|entra)(?![a-z])/i;
+// what opens a thing — with a number beside it: "o código do cartão de produto" is source code
+const RE_CODE_TALK = new RegExp([
+  "cod(?:igo|e)s? (?:do |da |de la |de |del |to the |for the |of the )?(?:alarm|port(?:a|ao|al)(?![a-z])|puerta|cofre|cartao|tarjeta|multibanco|garag|garaj|predio|edificio|door|gate|safe(?![a-z])|card)",
+  "(?:alarm|door|gate|safe|card|garage|building) codes?(?![a-z])", "combina(?:cao|cion|tion) (?:do|da|del|de la|of|for|to) ",
+].join("|"));
 const RE_SECRET_CAMEL = /[a-z](?:Senha|Key|Token|Pin|Pwd|Pass)(?![a-z])/;
 const RE_SECRET_MAYBE = /(?<![a-z])(?:pass|tokens|keys|chaves|claves|login|logins)(?![a-z])/; // every day's words too: only beside something that looks like one
 function speaksOfSecret(text) {
   const f = fold(text);
-  if (RE_SECRET_TALK.test(f) || RE_SECRET_CAMEL.test(text) || (/(?<![a-z])pass(?![a-z])/.test(f) && RE_IBERIAN.test(text))) return true;
+  if (RE_SECRET_TALK.test(f) || RE_SECRET_CAMEL.test(text) || (/\d(?:[ -]?\d)+/.test(f) && RE_CODE_TALK.test(f)) || (/(?<![a-z])pass(?![a-z])/.test(f) && RE_IBERIAN.test(text))) return true;
   return RE_SECRET_MAYBE.test(f) && (redact(text) !== text || /[:=]\s*\S|["'`\u201c\u00ab][^\s"'`]{3,}/.test(text) || /(?<![a-z])(?:user(?:name)?|utilizador|usuario|login)(?![a-z])[\s\S]*(?<![a-z])pass(?![a-z])/.test(f));
 }
 
@@ -294,10 +298,14 @@ const RE_FENCE = /^(?:[ \t>]|[-*+][ \t]|\d{1,9}[.)][ \t])*(`{3,}|~{3,})(.*)$/;
 // The marks, each a whole line outside a code block (notes ABOUT /learn may show them in one) → { open: [at], close: [end], fence (left open) }
 function marksOf(text) {
   const open = [], close = [];
-  let at = 0, fence = null;
+  let at = 0, fence = null; // { mark, in: how far in it opened, quoted }
   for (const l of text.split("\n")) {
-    const f = RE_FENCE.exec(l.replace(/\r$/, "")), m = fence ? null : RE_MARK.exec(l);
-    if (fence) { if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim() && /^[ \t>]*[`~]/.test(l)) fence = null; } else if (f && !(f[1][0] === "`" && f[2].includes("`"))) fence = f[1];
+    const f = RE_FENCE.exec(l.replace(/\r$/, "")), lead = /^[ \t>]*/.exec(l)[0], quoted = lead.includes(">");
+    if (fence && fence.quoted && !quoted) fence = null; // the quote ended, and what it held with it
+    const m = fence ? null : RE_MARK.exec(l);
+    // it ends with a mark of its own kind, as long or longer, no deeper than three spaces more: one shown inside it is its text
+    if (fence) { if (f && f[1][0] === fence.mark[0] && f[1].length >= fence.mark.length && !f[2].trim() && /[`~]/.test(l[lead.length]) && lead.length <= fence.in + 3 && quoted === fence.quoted) fence = null; }
+    else if (f && !(f[1][0] === "`" && f[2].includes("`"))) fence = { mark: f[1], in: l.indexOf(f[1]), quoted };
     if (m) (m[1] === "start" ? open.push(at) : close.push(at + l.replace(/\s+$/, "").length));
     at += l.length + 1;
   }
