@@ -7,9 +7,10 @@ A Claude Code plugin: a front door (`/operate`) and a bell (an async Stop hook a
 autopilot run, and a handover (`/handoff`, `/takeover`) between sessions, chats or models — with or without dev-spec-driven.
 **No engine.** The run — the grant, the push, the stops, the queue, the run record, the end notice — is dev-spec-driven's, and so
 is the spec state a handover points at; anything that needs an engine belongs there, behind its facade, never here. No MCP
-server, no agents, no settings of its own. The three commands are prose (instructions to the model); the code is the hook, its
+server, no agents, no settings of its own. The commands are prose (instructions to the model); the code is the hook, its
 `lib/` and, 1.3.0, `scripts/operate.js` — /operate's `check` and `all`, which ask dev-spec's own CLI (by the path the model
 passes), git and the shared data folder, and print one JSON document the prose presents. It decides nothing dev-spec decides.
+`/learn` (1.5.0, `scripts/learn.js`) is the one part that is no dev-spec-driven business: the user's own corrections, across accounts.
 
 ## Hard constraints (the owner's)
 - **No pull requests, no GitHub Actions, no hosted CI, no Dependabot / Renovate.** Branch locally, test locally (`npm test`,
@@ -72,6 +73,7 @@ notifier may read.
 .claude-plugin/marketplace.json dev-master-operator-marketplace (owner linofcp007), one plugin from ./
 commands/operate.md             /operate [words] — user-only prose: plain words first in every mode (1.4.0), then dev-spec run report and run plan as printed, whole; words → run plan --until (1.2.0); check · all · history · verify (1.3.0)
 commands/handoff.md             /handoff [note] — user-only prose: read-only git → <main worktree>/.handoff/LATEST.md (git-ignored)
+commands/learn.md               /learn [days | list | remove <rule>] — user-only prose over scripts/learn.js (1.5.0)
 commands/takeover.md            /takeover [path] — user-only prose: read the handover, re-check its anchors, never inherit a permission
 hooks/hooks.json                TWO entries: Stop (async; its 30 s is not enforced) · Notification idle_prompt|permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input|quota_auto_resume_stale|quota_auto_resume_disabled|quota_auto_resume_fired (10 s)
 hooks/notify-hook.js            decide(raw, io) — the grant looked at, then the notice: the notice (+ runs.json, 1.3.0), else the grant (Stop: wait for dev-spec's outcome; Notification: "waiting", or "resumed" on quota_auto_resume_fired), else nothing
@@ -79,9 +81,10 @@ lib/toast.js                    the OS notifier: PowerShell WinRT toast / osascr
 lib/text.js                     its two sentences ("waiting", "resumed") in EN / PT / PT-BR / ES, by the machine's locale
 lib/data.js                     the shared data folder: dataDir · existingDir · readDoc · writeDoc (atomic) · recordRunEnd (runs.json)
 scripts/operate.js              /operate check · all → one JSON document (dev-spec's CLI by its path, git, the data folder); all → projects.json
+scripts/learn.js                /learn collect · apply · list · remove → one JSON document (the accounts' transcripts read, their CLAUDE.md written)
 scripts/test-runner.js          the suite: each tests/NN-<area>.js in its own hermetic process; last line `N passed, M failed`
 scripts/test-docker.js          the suite in Linux containers (local Docker, --network none, read-only mount)
-tests/                          01-hook · 02-names · 03-toast · 04-text · 05-process · 06-package · 07-prose · 08-data (+ harness.js, fixtures/)
+tests/                          01-hook · 02-names · 03-toast · 04-text · 05-process · 06-package · 07-prose · 08-data · 09-learn (+ harness.js, fixtures/)
 ```
 
 ## The hook's rules
@@ -136,7 +139,32 @@ tests/                          01-hook · 02-names · 03-toast · 04-text · 05
   only the cheapest check and asks before one over ~2 minutes, and checks Running items by id / path only — never stops or cleans
   anything by name or pattern.
 - `tests/07-prose.js` pins these rules sentence by sentence (and the README's account of them); `tests/06-package.js` counts the
-  three command files.
+  command files.
+
+## /learn (1.5.0 — `scripts/learn.js`, `commands/learn.md`)
+The model proposes, the user accepts, the script holds what must not depend on either:
+- **Whose words.** `human()`: a record counts only when Claude Code says the user typed it (`origin.kind: "human"`; an older record without
+  `origin`: no meta / sidechain / summary / system mark), plus a queued message and the reason given when refusing a tool call.
+  `typed()` takes out every block a program put around it (any tag whose name holds a `-` or a `_`), code and quotes. A new
+  record type is silent until it is added here, on purpose. The same message in two files (a resumed or forked session) is one, by its
+  timestamp and text; accounts that share one `projects` folder are read once, by its real path.
+- **No secret printed, no text kept.** `speaksOfSecret()` leaves out whole a message that names a password, a token, a key (32 of 55
+  everyday phrasings got past a value cut out of its sentence — never go back to that alone); `redact()` cuts the shapes from the rest.
+  "pass" is a word of its own: always a password in Portuguese and Spanish (`RE_IBERIAN`), in English only as a noun ("tests pass" stays).
+  Both hide too much rather than too little; `learn.json` holds ids, a session hash and one
+  flag per message, and the text of the rules the user declined. A rule whose text `shapes` would change is refused
+  (it may speak of passwords, never hold one), and so is any character that can't be seen.
+- **Evidence.** `apply` takes ids of the last `collect` (24 h) and counts them itself: two sessions, or one message with the `rule`
+  signal. The signals are a net for the model to read, never a verdict.
+- **The section.** Between the two `learn:start` / `learn:end` comments (built in the source: no literal opener in a `.js`), each a whole
+  line outside a code block (one in a list or a quote too); every other byte stays, and a rule put in and taken out gives the same file
+  back (no blank line is added; only a file with no line end at its end keeps the one it was given).
+  A file with a second name (hard link) is written in place. A link, a code block never closed, another encoding, a mark missing or doubled, a file changed meanwhile: that account is refused, the others are
+  written. `@` before a word is refused in a rule: in a CLAUDE.md it loads a file.
+- **Transcripts are large** (gigabytes; a file can pass the longest string Node holds): read in 8 MB pieces, a line parsed only when its
+  bytes hold a user record, 75 s at most, newest file first, and the answer says what was not read.
+- **Tests** never see the user's home: the runner sets HOME / USERPROFILE inside the test's folder. Never print the real
+  conversations while working on it: counts and shapes only.
 
 ## Tests
 `npm test` → `node scripts/test-runner.js [--only <NN|name>] [--jobs <n>]`. Each file runs in its own process with a fresh temp

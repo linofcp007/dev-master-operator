@@ -76,7 +76,8 @@ const matches = (file, token) => {
 function hermeticEnv(tmp) {
   const env = {};
   for (const [k, v] of Object.entries(process.env)) if (!RE_STEERING_ENV.test(k)) env[k] = v;
-  return { ...env, TMP: tmp, TEMP: tmp, TMPDIR: tmp, DEV_MASTER_OPERATOR_DATA_DIR: path.join(tmp, "no-data-folder") };
+  // (1.5.0) HOME / USERPROFILE too: /learn reads and writes the accounts under the home folder — a test never sees the user's
+  return { ...env, TMP: tmp, TEMP: tmp, TMPDIR: tmp, HOME: path.join(tmp, "no-home"), USERPROFILE: path.join(tmp, "no-home"), DEV_MASTER_OPERATOR_DATA_DIR: path.join(tmp, "no-data-folder") };
 }
 function killTree(kid) {
   try {

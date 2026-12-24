@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.5.0] — 2026-12-24
+
+The corrections you keep repeating, turned into rules. Checked against dev-spec-driven 1.64.0.
+
+### Added
+- **`/learn`.** It reads what you typed in the last 30 days, in every Claude Code account of this machine, and keeps only what reads
+  like a correction. From those it proposes at most five rules, each with how many times you said it and a quote. You say yes or no to
+  each one. The ones you accept go into the `CLAUDE.md` of every account, in one marked section, and every new conversation follows
+  them. `/learn list` shows them, `/learn remove <rule>` takes one out.
+- **What a rule needs.** The same correction in two conversations, or one you said as a rule ("from now on…"). The script counts it
+  from your messages; a number the model gives is ignored. A rule that touches permissions, publishing, deleting or security is
+  read to you twice.
+- **What stays out.** A message that speaks of a password, a token or a key is left out whole, and only counted. E-mails, long numbers
+  and anything shaped like a key are cut from the others before anything is shown. Nothing a tool, a hook, an agent or a
+  pasted text wrote counts as yours. Nothing leaves the machine.
+
+### Known limits
+- It finds corrections by their words, in Portuguese, English and Spanish. One said without any of those words is missed.
+- A password made of plain letters, in a message where no word says that it is one, can't be told apart. It would be shown in that session, on this machine only.
+- 15 rules at most: every rule is read in every conversation.
+
 ## [1.4.1] — 2026-12-24
 
 What a real `/operate check` showed about 1.4.0's plain words.

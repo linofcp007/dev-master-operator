@@ -22,16 +22,19 @@ And one for any work, with or without dev-spec-driven:
   stands, what's left and the next step to `.handoff/LATEST.md` (git-ignored); in the new one, `/takeover` reads it and re-checks
   it against git before trusting it. Any other tool can read the file too.
 
+- **Your corrections — `/learn`.** It finds what you keep correcting in past conversations and proposes a few rules; the ones you accept
+  are followed by every new conversation, in every account of this machine.
+
 It has no engine, no MCP server, no agents and no settings of its own: the run, its record, its stops and the agents that do the
 work are dev-spec-driven's. It never approves, signs off, merges or pushes anything.
 
 ## Requirements
 
 - Claude Code 2.1.139 or later (the hook is in exec form) — dev-spec-driven's autopilot needs 2.1.163 or later.
-- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.63.0.
+- dev-spec-driven **1.47.0 or later** (its `--autopilot run` and `dev-spec run`) — checked against dev-spec-driven 1.64.0.
   Stopping at a story or a feature (`/operate` with words) needs dev-spec-driven 1.60.0 or later; `/operate history` and the
   plan's time estimate need 1.61.0 or later.
-  Without it, `/operate` says so; `/handoff` and `/takeover` work without it.
+  Without it, `/operate` says so; `/handoff`, `/takeover` and `/learn` work without it.
 - `node` on PATH (Claude Code starts the hook with it, as it does dev-spec-driven's).
 
 ## Install
@@ -200,6 +203,27 @@ A new chat, a new session, another model or another tool starts blind. Two comma
   `.handoff/` holds a `.gitignore` with `*`, so nothing in it is ever committed. No secret goes into it (tokens, keys, `.env`
   values), nor a whole diff or log — their paths. Delete the folder when you no longer need it.
 
+## Your corrections — `/learn`
+
+You type `/learn` when you want it: it never runs by itself. A number is how many days to look at (`/learn 60`; 30 without one).
+
+1. **It collects.** What you typed in every Claude Code account of this machine and reads like a correction: "I already told you", "not
+   that", "from now on", what you wrote after stopping Claude or refusing an action. Only what you typed counts: no tool result,
+   pasted text, hook or agent. A message that speaks of a password, a token or a key is left out whole, and only counted; e-mails, long
+   numbers and anything shaped like a key are cut from the others.
+2. **It proposes** at most five rules, each with how many times you said it, in how many conversations, and a quote with its date. The
+   script counts them from your messages. A rule needs two conversations, or one message where you said it as a rule.
+3. **You say yes or no to each one.** One that touches permissions, publishing, deleting or security is read to you again first.
+4. **The ones you accept** go into the `CLAUDE.md` of every account, in one marked section; the rest of the file stays as it was, and
+   a copy of it is kept first. They count from the next conversation. What you refused is not proposed again.
+
+`/learn list` shows the rules in force, `/learn remove <rule>` takes one out. A `CLAUDE.md` that is a link, or in another encoding, is
+left alone, and it says so. If you wrote lines of your own inside the section, they stay when the last rule goes. 15 rules at most, because each one is read in every conversation. In `~/.dev-master-operator/` it keeps
+the ids of the last messages found (no text), what you refused, and the last ten copies of each `CLAUDE.md`.
+
+It finds corrections by their words, in English, Portuguese and Spanish, so some are missed. A password made of plain letters, in a
+message where no word says that it is one, can't be recognised.
+
 ## Stated limits
 
 - **Measured headless, not in the VS Code extension itself** (Claude Code 2.1.335, a session hosted through the Agent SDK — as
@@ -244,7 +268,8 @@ A new chat, a new session, another model or another tool starts blind. Two comma
 /plugin marketplace remove dev-master-operator-marketplace
 ```
 
-It changes no settings. The only files it writes are the handovers you ask for — `.handoff/` in your projects, git-ignored:
+It changes no settings. The rules `/learn` wrote stay in each `CLAUDE.md` until you remove them (`/learn remove`, or the marked section by hand), and its own
+folder is `~/.dev-master-operator/`. The only files it writes are the handovers you ask for — `.handoff/` in your projects, git-ignored:
 delete the folder when you no longer need it — and, only where the shared data folder exists, its `runs.json` and
 `projects.json` there. The only others it touches are dev-spec's end notices in the OS temp folder, deleted once shown.
 
@@ -261,8 +286,8 @@ MIT — see [LICENSE](LICENSE).
 
 O dev-master-operator é uma porta de entrada e uma campainha para a execução em piloto automático do
 [dev-spec-driven](https://github.com/linofcp007/dev-spec-driven) no Claude Code, e uma passagem de testemunho entre sessões,
-chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.63.0; parar numa história ou numa feature, com o `/operate` seguido de palavras, precisa do 1.60.0; o `/operate history` e a estimativa de tempo do plano, do 1.61.0) para o `/operate` e a campainha; o
-`/handoff` e o `/takeover` funcionam sem ele. O dev-spec-driven 1.47.0 consegue percorrer o roadmap de um projeto sem ninguém a
+chats ou modelos. Precisa do dev-spec-driven 1.47.0 ou mais recente (verificado com o 1.64.0; parar numa história ou numa feature, com o `/operate` seguido de palavras, precisa do 1.60.0; o `/operate history` e a estimativa de tempo do plano, do 1.61.0) para o `/operate` e a campainha; o
+`/handoff`, o `/takeover` e o `/learn` funcionam sem ele. O dev-spec-driven 1.47.0 consegue percorrer o roadmap de um projeto sem ninguém a
 ver: escreves `/executeTask --autopilot run` (`/executeTask --autopilot run away` quando o guarda de aprovações dele está em ask
 ou deny — em off, o valor por omissão, o `away` é recusado) e ele trata, uma de cada vez, das features cujas tarefas aprovaste. Duas features seguidas sem uma tarefa marcada terminam a execução (uma feature que só volta
 a verificar tarefas já marcadas e termina como done não conta). O operador acrescenta duas coisas à volta dessa execução, e uma
@@ -317,6 +342,12 @@ terceira para qualquer trabalho:
   apagar ficam registados como história e a sessão nova pergunta-te outra vez; uma falha de segurança nunca é aceite por uma
   decisão herdada. A pasta `.handoff/` tem um `.gitignore` com `*`: nada dela vai para um commit. Nunca leva segredos (tokens,
   chaves, valores do `.env`) nem diffs ou logs inteiros — os caminhos deles. Markdown simples: qualquer ferramenta o lê.
+- **As tuas correções — `/learn`** — só quando o escreves. Procura, nas conversas dos últimos 30 dias de todas as contas do Claude Code
+  deste computador, o que tu escreveste e parece uma correção ("já te disse", "não é isso", "a partir de agora"). Uma mensagem que
+  fale de uma palavra-passe, de um token ou de uma chave fica toda de fora, só contada. Propõe no máximo cinco regras, cada uma com quantas vezes o disseste
+  e uma citação, e tu dizes sim ou não a cada uma. As que aceitas ficam no `CLAUDE.md` de todas as contas, numa secção marcada, e
+  valem a partir da conversa seguinte; o resto do ficheiro fica igual, com uma cópia guardada antes. As que recusas não voltam a
+  ser propostas. `/learn list` mostra as regras, `/learn remove <regra>` tira uma. São 15 no máximo.
 
 Não tem motor, nem servidor MCP, nem agentes, nem definições próprias; nunca aprova, assina, faz merge ou push.
 
@@ -357,7 +388,8 @@ execuções que acabem no mesmo instante escrevem no `runs.json` uma de cada vez
 prender o ficheiro mais de cerca de dois segundos (as notificações tocam na mesma). O tempo que resta, no `/operate check`, é a estimativa da outra aplicação contra a do dev-spec — duas estimativas.
 
 **Desinstalar:** `/plugin uninstall dev-master-operator@dev-master-operator-marketplace` e
-`/plugin marketplace remove dev-master-operator-marketplace`. Não muda definições; os únicos ficheiros que escreve são as
+`/plugin marketplace remove dev-master-operator-marketplace`. As regras do `/learn` ficam em cada `CLAUDE.md` até as tirares
+(`/learn remove`), e a pasta dele é `~/.dev-master-operator/`. Não muda definições; os únicos ficheiros que escreve são as
 passagens de testemunho que pedes (`.handoff/` nos teus projetos, fora do git — apaga a pasta quando já não precisares dela) e,
 só onde a pasta de dados partilhada existe, o `runs.json` e o `projects.json` dela.
 
