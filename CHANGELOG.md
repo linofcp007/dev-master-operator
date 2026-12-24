@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.1] — 2026-12-24
+
+What a real `/operate check` showed about 1.4.0's plain words.
+
+### Fixed
+- **A project the shared folder says nothing about was reported as never checked by dev-guardian.** Not known and never checked are
+  two answers now.
+- **`check` and `all` could end with the script's whole JSON.** Their second part is the list, one line per item or project.
+- **Times are said in hours or days**, not in thousands of minutes.
+
 ## [1.4.0] — 2026-12-24
 
 `/operate` answers in plain words. Checked against dev-spec-driven 1.63.0 and the PDK AI Hub 1.9.0.
