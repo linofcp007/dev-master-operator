@@ -86,13 +86,15 @@ H.main(() => {
   // 1.4.0: every mode answers in plain words first — for someone who does not program — and the printed text always follows, whole: the
   // words never take its place, add nothing to it, soften nothing, and never turn an unknown or an old result into a yes
   ok(fb.includes("## In plain words first — every mode Write for someone who does not program and has one minute.") &&
-    fb.includes("in this order: your plain words, then — under one line that says it is the full text — what the tool printed.") &&
+    fb.includes("in this order: your plain words, then — under one line that says it is the full text — what the tool printed; for `check` and `all`, whose script prints JSON for you alone, that second part is the list each one describes below, never the JSON.") &&
+    fb.includes("Times in hours or days once they pass two hours, never in minutes.") &&
+    fb.includes("`result` \"never\": dev-guardian never checked this project; \"unknown\": nobody here knows whether it was ever checked — say exactly that, never that it was not.") &&
     fb.includes("your words never take their place, never a line left out.") &&
     fb.includes("Every fact is in the output: nothing added, nothing made softer. What failed is said first. What the output does not know, you say is not known; the time estimate is a guess, and you call it one.") &&
     fb.includes("No ids, options, file names or tool terms.") && fb.includes("name it with your recommendation") &&
     fb.includes("yes, only when no item is `ok` false, or not yet;") && fb.includes("which ones are not known (never a yes for them)") &&
     fb.includes("`security` alone never makes it a no: the run can go on, and its problems are to be solved before anything goes to production — say that.") &&
-    fb.includes("it is a past result: never say it was checked now") &&
+    fb.includes("It is a past result: never say it was checked now") &&
     ["the run", "`check`", "`all`", "`history`", "`verify`"].every((m) => (/Start with the answer, in one sentence: (.*?\.) - /.exec(fb) || [])[1].includes("(" + m + ")")),
     "/operate (1.4.0): plain words first in every mode, then the printed text whole; nothing added or softened; an unknown is never a yes; a past security result is never said to be now's");
   ok(/runnable CLI line dev-spec-driven's\s+MCP server names/.test(body) && /bare\s+`dev-spec` only when it is on PATH/.test(body), "…through the runnable CLI line dev-spec-driven's MCP server names (dev-spec on PATH only when it is)");

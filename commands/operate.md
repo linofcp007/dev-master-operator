@@ -19,7 +19,8 @@ puts no `dev-spec` on PATH: that line is `node "<its plugin folder>/cli/dev-spec
 ## In plain words first — every mode
 
 Write for someone who does not program and has one minute. What you show has two parts, in this order: your plain words, then — under
-one line that says it is the full text — what the tool printed. The plain words:
+one line that says it is the full text — what the tool printed; for `check` and `all`, whose script prints JSON for you alone, that
+second part is the list each one describes below, never the JSON. The plain words:
 
 - Start with the answer, in one sentence: how the last run went and what comes next (the run), whether they can leave it on tonight
   (`check`), what needs them first (`all`), how the past runs went (`history`), whether the feature passes its checks (`verify`).
@@ -30,7 +31,7 @@ one line that says it is the full text — what the tool printed. The plain word
   merge puts finished work into the project, a push sends it to GitHub; the watchdog makes Claude go on by itself after a usage
   limit; the approval guard makes Claude ask them before anything is approved in their name; a commit saves the files as they are now.
 - Every fact is in the output: nothing added, nothing made softer. What failed is said first. What the output does not know, you say
-  is not known; the time estimate is a guess, and you call it one.
+  is not known; the time estimate is a guess, and you call it one. Times in hours or days once they pass two hours, never in minutes.
 
 ## The run (no words, or words that name where the run should stop)
 
@@ -56,8 +57,9 @@ not ok, or unknown (`ok` null: never read it as ok) — with its numbers: the fe
 level, git's files not committed, a run with no end recorded (`run-open`: a run may still be on in another session, or one ended
 without its end line), the free disk, the time this account has left against the plan's estimate (`capacity`: unknown without the
 PDK AI Hub's data or the plan's estimate), and dev-guardian's last result on this project (`security`: `result`, `blocking` — how
-many problems stop a release —, `checkedAt`, `changedSince` true: the code changed after it; unknown without the PDK AI Hub's data
-— it is a past result: never say it was checked now). Then the `account`'s limits (each `name`, `usedPercent` and `resetsAt`) and
+many problems stop a release —, `checkedAt`, `changedSince` true: the code changed after it; `result` "never": dev-guardian never
+checked this project; "unknown": nobody here knows whether it was ever checked — say exactly that, never that it was not. It is a
+past result: never say it was checked now). Then the `account`'s limits (each `name`, `usedPercent` and `resetsAt`) and
 the `recommended` account, when the JSON has them; `data.stale` true: say the accounts' data is old. Then stop. Never fix one
 yourself.
 

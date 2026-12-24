@@ -79,14 +79,15 @@ function accountOf(accounts, env) {
 
 // dev-guardian's last result on this project, by the shared folder's security.json (1.4.0) → the check's `security` item. Ok only for a
 // pass whose code has not changed since (a file past its `staleAfter` can't say that any more); not ok for problems that stop a release;
-// anything else — an unfinished check, one without a verdict, none, no file — unknown.
+// anything else — an unfinished check, one without a verdict, none, no file — unknown. `result` says which: "never" (the file names the
+// project as one never checked) is not "unknown" (nothing is known of it: no file, or a project it does not name — 1.4.1).
 function securityItem(doc, dirs) {
   const at = (folder) => dirs.some((d) => sameDir(folder, d));
   const found = doc && Array.isArray(doc.data.projects) ? doc.data.projects.find((p) => p && at(p.folder)) : null;
   const never = !found && !!doc && Array.isArray(doc.data.neverChecked) && doc.data.neverChecked.some(at);
-  if (!found) return { id: "security", ok: null, result: never ? "never" : null };
+  if (!found) return { id: "security", ok: null, result: never ? "never" : "unknown" };
   const ok = found.result === "blocked" ? false : found.result === "passed" && found.changedSince === false && !doc.stale ? true : null;
-  return { id: "security", ok, result: found.result || null, blocking: Number.isFinite(found.blocking) ? found.blocking : null, checkedAt: found.checkedAt || null, changedSince: typeof found.changedSince === "boolean" ? found.changedSince : null };
+  return { id: "security", ok, result: found.result || "unknown", blocking: Number.isFinite(found.blocking) ? found.blocking : null, checkedAt: found.checkedAt || null, changedSince: typeof found.changedSince === "boolean" ? found.changedSince : null };
 }
 
 function check(o, env = process.env) {

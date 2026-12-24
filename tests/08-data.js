@@ -250,13 +250,13 @@ function fakeCli(answers) {
     return r.items.find((i) => i.id === "security");
   };
   const one = (result, changedSince, more) => ({ folder: proj, name: "p", result, blocking: 0, checkedAt: "2026-12-20T10:00:00.000Z", changedSince, ...more });
-  eq([by.security, c.data.security], [{ id: "security", ok: null, result: null }, false], "check: no security.json → security unknown, never ok");
+  eq([by.security, c.data.security], [{ id: "security", ok: null, result: "unknown" }, false], "check: no security.json → security unknown, never ok");
   eq(secAt([one("blocked", true, { blocking: 3 })]), { id: "security", ok: false, result: "blocked", blocking: 3, checkedAt: "2026-12-20T10:00:00.000Z", changedSince: true },
     "check: dev-guardian's last result blocked → not ok, with how many problems and when");
   eq([secAt([one("passed", false)]).ok, secAt([one("passed", true)]).ok, secAt([one("passed", null)]).ok, secAt([one("passed", false)], { generatedAt: new Date(Date.now() - 3600000).toISOString(), staleAfter: new Date(Date.now() - 1000).toISOString() }).ok],
     [true, null, null, null], "check: a pass is ok only while the code is known to be the same, by a file still good");
   eq([secAt([one("incomplete", false)]).ok, secAt([one("scanned", false)]).ok, secAt([one("passed", false, { folder: path.join(proj, "other") })]).result, secAt([], {}, [proj])],
-    [null, null, null, { id: "security", ok: null, result: "never" }], "check: an unfinished check, one without a verdict, another project's, none at all → unknown");
+    [null, null, "unknown", { id: "security", ok: null, result: "never" }], "check: an unfinished check, one without a verdict, another project's, none at all → unknown");
   fs.unlinkSync(path.join(dd, "security.json"));
   // old data: capacity unknown, stale said
   const capAt = (ageMin, more) => {
