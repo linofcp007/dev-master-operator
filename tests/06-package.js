@@ -75,9 +75,10 @@ H.main(() => {
   eq(sources.filter((f) => { const t = fs.readFileSync(R(f), "utf8"); return t.includes(OPEN) || t.includes(CLOSE); }), [],
     "no HTML comment opener or closer in any .js (Semgrep's JavaScript parser reads one in a regex literal as a comment and stops there)");
   eq(files.filter((f) => /^\.claude-plugin\//.test(f)).sort(), [".claude-plugin/marketplace.json", ".claude-plugin/plugin.json"], ".claude-plugin/ holds the two manifests only");
-  eq(files.filter((f) => /^commands\//.test(f)).sort(), ["commands/handoff.md", "commands/operate.md", "commands/takeover.md"],
-    "three commands: /handoff, /operate, /takeover (prose, no code of their own)");
+  eq(files.filter((f) => /^commands\//.test(f)).sort(), ["commands/handoff.md", "commands/learn.md", "commands/operate.md", "commands/takeover.md"],
+    "four commands: /handoff, /learn, /operate, /takeover");
   ok(/\/handoff\b/.test(plugin.description) && /\/takeover\b/.test(plugin.description) && /\.handoff\/LATEST\.md/.test(plugin.description) &&
     /\/handoff\b/.test(market.plugins[0].description) && /\/takeover\b/.test(market.plugins[0].description) && /\/handoff\b/.test(pkg.description),
     "plugin.json, the marketplace entry and package.json describe the handover (/handoff, /takeover; plugin.json names .handoff/LATEST.md)");
+  ok([plugin.description, market.plugins[0].description, pkg.description].every((d) => /\/learn\b/.test(d) && /you accept/.test(d)), "…and /learn, whose rules the user accepts (1.5.0)");
 });

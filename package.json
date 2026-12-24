@@ -1,7 +1,7 @@
 {
   "name": "dev-master-operator",
-  "version": "1.4.1",
-  "description": "A Claude Code plugin: a front door (/operate) and a bell (a local desktop notification) over dev-spec-driven's autopilot run, and a handover between sessions, chats or models (/handoff, /takeover). Zero dependencies, no cloud, no CI.",
+  "version": "1.5.0",
+  "description": "A Claude Code plugin: a front door (/operate) and a bell (a local desktop notification) over dev-spec-driven's autopilot run, and a handover between sessions, chats or models (/handoff, /takeover), and /learn: the corrections you keep repeating, turned into rules you accept. Zero dependencies, no cloud, no CI.",
   "type": "commonjs",
   "private": true,
   "license": "MIT",
